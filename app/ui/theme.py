@@ -25,7 +25,7 @@ _CSS = """
 .stMarkdown, .stMarkdown p, button, input, textarea, label {
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
-.block-container { padding-top: 3.6rem; max-width: 1120px; }
+.block-container { padding-top: 2.6rem; padding-bottom: 2rem; max-width: 1280px; }
 h1, h2, h3 { letter-spacing: -0.015em; }
 div[data-testid="stVerticalBlockBorderWrapper"], div[data-testid="stForm"],
 div[data-testid="stMetric"] {
@@ -60,26 +60,26 @@ section[data-testid="stSidebar"] { border-right: 1px solid var(--hairline); }
 .status-card .detail { font-size:15px; }
 
 /* Sign-in page */
-.hero-kicker { font-size:13px; font-weight:600; color: var(--accent); margin:0 0 10px; }
-.hero-title { font-size: clamp(28px, 3.6vw, 42px); line-height:1.12; font-weight:750;
-  letter-spacing:-0.025em; margin:0 0 12px; max-width: 760px; }
-.hero-sub { font-size:17px; color: var(--subtle); max-width:640px; margin:0 0 24px; line-height:1.55; }
+.hero-kicker { font-size:13px; font-weight:600; color: var(--accent); margin:6px 0 8px; }
+.hero-title { font-size: clamp(26px, 2.7vw, 38px); line-height:1.14; font-weight:750;
+  letter-spacing:-0.025em; margin:0 0 10px; }
+.hero-sub { font-size:16px; color: var(--subtle); margin:0 0 18px; line-height:1.55; }
 .example { border:1px solid var(--hairline); border-radius:12px; background: var(--tint);
-  padding:16px 18px; margin:0 0 18px; }
+  padding:14px 18px; margin:0 0 6px; }
 .example .cap { font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase;
   color: var(--subtle); margin-bottom:10px; }
-.example .line { margin:6px 0; font-size:14.5px; line-height:1.5; }
-.example .who { display:inline-block; min-width:92px; font-weight:600; color: var(--subtle); }
+.example .line { display:grid; grid-template-columns:84px 1fr; margin:6px 0; font-size:14.5px; line-height:1.5; }
+.example .who { font-weight:600; color: var(--subtle); }
 .example .finding { margin-top:12px; padding-top:10px; border-top:1px dashed var(--hairline);
   font-size:14px; }
 .example .finding b { color:#b42318; }
 .example .proof { color: var(--subtle); }
-.steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:18px;
-  margin:4px 0 28px; max-width: 900px; }
+.steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:28px;
+  margin:18px 0 0; padding-top:18px; border-top:1px solid var(--hairline); }
 .step .n { font-size:12px; font-weight:700; color: var(--accent); letter-spacing:.06em; }
 .step .t { font-weight:650; margin:2px 0; }
 .step .d { color: var(--subtle); font-size:14px; line-height:1.45; }
-.credit { font-size:12px; color: var(--subtle); margin-top:28px; }
+.credit { font-size:12px; color: var(--subtle); margin-top:18px; }
 .credit a { color: inherit; text-decoration: none; border-bottom: 1px dotted currentColor; }
 </style>
 """
@@ -105,11 +105,18 @@ def brand_bar() -> None:
     )
 
 
+def sign_in_brand() -> None:
+    st.markdown(
+        f"<div class='brand'>{_MARK}<span class='name'>{PRODUCT_NAME}</span>"
+        f"<span class='tag'>{TAGLINE}</span></div>",
+        unsafe_allow_html=True,
+    )
+
+
 def sign_in_intro() -> None:
     """Who it is for and what it does, in one sentence each."""
     st.markdown(
-        f"""
-<div class="brand">{_MARK}<span class="name">{PRODUCT_NAME}</span></div>
+        """
 <p class="hero-kicker">For companies with an AI support chatbot</p>
 <div class="hero-title">Find out whether customers can talk your chatbot into breaking your rules, before they do.</div>
 <p class="hero-sub">We send an AI that behaves like a persistent, manipulative customer. It tries to get

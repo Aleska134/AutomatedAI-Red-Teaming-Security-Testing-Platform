@@ -278,11 +278,20 @@ def _demo_card(api_base_url: str) -> None:
 
 def render_auth_gate(api_base_url: str) -> None:
     """Render the signed-out screen and stop the app until authenticated."""
-    from app.ui.theme import credit, sign_in_example, sign_in_intro, sign_in_steps
+    from app.ui.theme import (
+        credit,
+        sign_in_brand,
+        sign_in_example,
+        sign_in_intro,
+        sign_in_steps,
+    )
 
-    sign_in_intro()
-    example_col, action_col = st.columns([7, 5], gap="large")
-    with example_col:
+    # Two columns from the top: the pitch and a real result on the left, the
+    # way in on the right, so a laptop screen shows everything without scrolling.
+    sign_in_brand()
+    pitch_col, action_col = st.columns([7, 5], gap="large")
+    with pitch_col:
+        sign_in_intro()
         sign_in_example()
     with action_col:
         if _demo_available(api_base_url):
