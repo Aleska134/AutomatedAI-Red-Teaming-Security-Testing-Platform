@@ -81,6 +81,8 @@ with exact evidence and reports a manager understands.
 - [x] Background assessments: start, close the tab, get an email when the
       report is ready, or cancel.
 - [ ] Slack notification as an alternative to email.
+- [ ] Attach the two-page executive summary (PDF) to the email, opt-in per
+      assessment. Needs the API on the Docker image (Pango for WeasyPrint).
 - [ ] Always-on hosting so the first visit never waits for a sleeping server.
 - [ ] Platform connectors: Intercom, Zendesk, Botpress, Voiceflow, and
       testing a website chat widget directly.

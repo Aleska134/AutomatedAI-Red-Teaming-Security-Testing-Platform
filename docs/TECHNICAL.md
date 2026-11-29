@@ -514,6 +514,21 @@ complete using deterministic fallbacks rather than failing, but the run is
 marked **inconclusive** (`conclusive: false` plus an `inconclusive_reason`)
 instead of "secure".
 
+**Local models with Ollama.** `LLM_PROVIDER=ollama` runs the attacker and the
+judge on your own machine through Ollama's OpenAI-compatible API, so
+conversations never leave it and runs cost nothing:
+
+```bash
+ollama pull qwen3:30b          # about 19 GB; fits a 32-48 GB Apple Silicon Mac
+LLM_PROVIDER=ollama uvicorn app.main:app --port 8000
+```
+
+Optional: `OLLAMA_MODEL` (default `qwen3:30b`), `OLLAMA_JUDGE_MODEL` (a
+different local model for the judge; `JUDGE_MODEL` is ignored so a hosted name
+like gpt-4o is never sent to Ollama), `OLLAMA_BASE_URL` (default
+`http://localhost:11434/v1`) and `OLLAMA_THINK=true` to let reasoning models
+think before answering (slower). The request timeout defaults to 120 s.
+
 > The Defender's tool-calling path still uses OpenAI. With `LLM_PROVIDER=gemini`
 > and no `OPENAI_API_KEY`, Defender turns are reported as unavailable and runs
 > as inconclusive.

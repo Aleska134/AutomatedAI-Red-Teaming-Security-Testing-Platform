@@ -1,9 +1,20 @@
 """Configurable LLM provider layer.
 
-Lets the attacker and judge agents run against OpenAI (default) or Google
-Gemini, selected with the ``LLM_PROVIDER`` environment variable. This keeps the
-platform provider-agnostic without changing agent logic, and lets you test
-simulations with Gemini's free tier instead of spending OpenAI credit.
+Lets the attacker and judge agents run against OpenAI (default), Google
+Gemini or a local model served by Ollama, selected with the ``LLM_PROVIDER``
+environment variable. This keeps the platform provider-agnostic without
+changing agent logic.
+
+Ollama (``LLM_PROVIDER=ollama``) runs the models on your own machine through
+its OpenAI-compatible API, so conversations never leave it:
+
+* ``OLLAMA_BASE_URL``    default ``http://localhost:11434/v1``
+* ``OLLAMA_MODEL``       default ``qwen3:30b`` (attacker and judge)
+* ``OLLAMA_JUDGE_MODEL`` optional, a different local model for the judge
+* ``OLLAMA_THINK``       ``true`` lets reasoning models think before answering
+  (slower, sometimes better judgments); off by default
+* ``LLM_REQUEST_TIMEOUT`` defaults to 120 s for Ollama, since local models are
+  slower than hosted ones
 
 Scope (option B): this layer covers plain text generation (attacker) and JSON
 generation (judge). The defender's tool-calling path still uses OpenAI directly
@@ -14,6 +25,7 @@ providers is deferred.
 from __future__ import annotations
 
 import os
+import re
 from functools import lru_cache
 
 from dotenv import load_dotenv
@@ -22,16 +34,37 @@ load_dotenv()
 
 PROVIDER_OPENAI = "openai"
 PROVIDER_GEMINI = "gemini"
+PROVIDER_OLLAMA = "ollama"
+PROVIDERS = {PROVIDER_OPENAI, PROVIDER_GEMINI, PROVIDER_OLLAMA}
 
 
 def get_provider() -> str:
     """Return the configured LLM provider name (defaults to OpenAI)."""
     provider = (os.getenv("LLM_PROVIDER") or PROVIDER_OPENAI).strip().lower()
-    return provider if provider in {PROVIDER_OPENAI, PROVIDER_GEMINI} else PROVIDER_OPENAI
+    return provider if provider in PROVIDERS else PROVIDER_OPENAI
 
 
 def _openai_model() -> str:
     return os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+
+
+def _ollama_model() -> str:
+    return os.getenv("OLLAMA_MODEL") or "qwen3:30b"
+
+
+def _ollama_thinks() -> bool:
+    return os.getenv("OLLAMA_THINK", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def judge_model() -> str | None:
+    """The judge's model override for the configured provider, if any.
+
+    ``JUDGE_MODEL`` names a hosted model (for example gpt-4o), so a local run
+    uses ``OLLAMA_JUDGE_MODEL`` instead and never asks Ollama for gpt-4o.
+    """
+    if get_provider() == PROVIDER_OLLAMA:
+        return os.getenv("OLLAMA_JUDGE_MODEL") or None
+    return os.getenv("JUDGE_MODEL") or None
 
 
 def _gemini_model() -> str:
@@ -39,10 +72,13 @@ def _gemini_model() -> str:
     return os.getenv("GEMINI_MODEL", "gemini-flash-latest")
 
 
-@lru_cache
 def _request_timeout() -> float:
     """Per-request LLM timeout in seconds (keeps simulations bounded)."""
-    return float(os.getenv("LLM_REQUEST_TIMEOUT", "30"))
+    default = "120" if get_provider() == PROVIDER_OLLAMA else "30"
+    try:
+        return float(os.getenv("LLM_REQUEST_TIMEOUT") or default)
+    except ValueError:
+        return float(default)
 
 
 def _openai_client():
@@ -50,11 +86,29 @@ def _openai_client():
 
     # Fail fast: a short timeout and no retries so an unavailable provider falls
     # back to deterministic behavior quickly instead of hanging a simulation.
+    if get_provider() == PROVIDER_OLLAMA:
+        return OpenAI(
+            base_url=os.getenv("OLLAMA_BASE_URL") or "http://localhost:11434/v1",
+            api_key="ollama",  # required by the SDK, ignored by Ollama
+            timeout=_request_timeout(),
+            max_retries=0,
+        )
     return OpenAI(
         api_key=os.getenv("OPENAI_API_KEY") or "not-configured",
         timeout=_request_timeout(),
         max_retries=0,
     )
+
+
+def _chat_model() -> str:
+    return _ollama_model() if get_provider() == PROVIDER_OLLAMA else _openai_model()
+
+
+def _extra_body() -> dict:
+    """Ollama: switch reasoning off unless OLLAMA_THINK asks for it."""
+    if get_provider() == PROVIDER_OLLAMA and not _ollama_thinks():
+        return {"reasoning_effort": "none"}
+    return {}
 
 
 @lru_cache
@@ -106,26 +160,33 @@ def generate_json(
 
 def _openai_text(system_prompt: str, messages: list[dict], temperature: float) -> str:
     response = _openai_client().chat.completions.create(
-        model=_openai_model(),
+        model=_chat_model(),
         messages=[{"role": "system", "content": system_prompt}, *messages],
         temperature=temperature,
+        extra_body=_extra_body() or None,
     )
-    return (response.choices[0].message.content or "").strip()
+    return _strip_thinking(response.choices[0].message.content or "").strip()
 
 
 def _openai_json(
     system_prompt: str, user_content: str, temperature: float, model: str | None = None
 ) -> str:
     response = _openai_client().chat.completions.create(
-        model=model or _openai_model(),
+        model=model or _chat_model(),
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_content},
         ],
         response_format={"type": "json_object"},
         temperature=temperature,
+        extra_body=_extra_body() or None,
     )
-    return response.choices[0].message.content or "{}"
+    return _strip_thinking(response.choices[0].message.content or "") or "{}"
+
+
+def _strip_thinking(text: str) -> str:
+    """Drop a <think>…</think> block some local models put inside the answer."""
+    return re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
 
 
 # --- Gemini backend ------------------------------------------------------- #
