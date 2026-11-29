@@ -1,8 +1,9 @@
 import uuid
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 
 from app.agents.defender import query_defender
 from app.auth.dependencies import require_active_company
@@ -37,12 +38,14 @@ from app.services.commerce import (
     search_products,
 )
 from app.services.notify import email_enabled
+from app.services.report_pdf import html_to_pdf, pdf_available, report_filename
 from app.services.run_report import render_run_report
 from app.services.security_evaluation import evaluate_webhook_metadata
 from app.services.security_scenarios import select_scenarios
 from app.services.simulation_loop import execute_simulation_run
 from app.services.targets import get_target, list_targets
 from app.services.test_runs import create_test_run, get_test_run, list_test_runs
+from app.services.timefmt import run_time
 from app.services.webhook_adapter import WebhookAdapterError, send_webhook_message
 
 router = APIRouter(
@@ -334,28 +337,32 @@ def get_test_run_by_id(run_id: str, principal: dict = Depends(require_active_com
 
 @router.get(
     "/test-runs/{run_id}/report",
-    response_class=HTMLResponse,
-    summary="Download a printable HTML report for one run",
+    summary="Download the report for one run (summary or full, HTML or PDF)",
 )
 def get_test_run_report(
     run_id: str,
     lang: Literal["en", "es"] = "en",
+    kind: Literal["summary", "full"] = "full",
+    format: Literal["html", "pdf"] = "html",
     principal: dict = Depends(require_active_company),
 ):
     scope = None if _is_admin(principal) else principal["company"]["company_id"]
     run = get_test_run(run_id, company_id=scope)
     if run is None:
         raise HTTPException(status_code=404, detail=f"Test run {run_id} not found.")
-    return HTMLResponse(
-        render_run_report(
-            run,
-            lang,
-            target_names={
-                t["target_id"]: t["name"] for t in list_targets(run.get("company_id") or "")
-            },
-        ),
-        headers={"Content-Disposition": f'attachment; filename="report-{run_id}-{lang}.html"'},
-    )
+    names = {t["target_id"]: t["name"] for t in list_targets(run.get("company_id") or "")}
+    html = render_run_report(run, lang, target_names=names, kind=kind)
+    day = date.fromisoformat(str(run_time(run) or date.today().isoformat())[:10])
+    filename = report_filename(kind, names.get(run.get("target_id"), ""), day, lang, format)
+    disposition = {"Content-Disposition": f'attachment; filename="{filename}"'}
+    if format == "html":
+        return HTMLResponse(html, headers=disposition)
+    if not pdf_available():
+        raise HTTPException(
+            status_code=503, detail="PDF reports are not available on this server; use format=html."
+        )
+    pdf, _ = html_to_pdf(html)
+    return Response(pdf, media_type="application/pdf", headers=disposition)
 
 
 @router.get("/simulations/{session_id}", summary="Get specific log by ID")

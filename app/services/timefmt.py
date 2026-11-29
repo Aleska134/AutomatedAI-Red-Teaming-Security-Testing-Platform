@@ -70,5 +70,5 @@ def format_duration(started: Any, finished: Any) -> str:
 
 
 def run_time(run: dict[str, Any]) -> Any:
-    """When a test ran: when it started, else when it was queued."""
-    return run.get("started_at") or run.get("created_at")
+    """When a test ran: when it started, else when it was queued or finished."""
+    return run.get("started_at") or run.get("created_at") or run.get("completed_at")

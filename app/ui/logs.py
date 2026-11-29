@@ -9,17 +9,14 @@ from app.services.batch_runner import (
     target_display_name,
 )
 from app.services.owasp import owasp_label
-from app.services.run_report import (
-    render_combined_report,
-    render_run_report,
-)
 from app.services.safe_data import as_int, as_records
 from app.services.security_scenarios import (
     friendly_test_name,
     strategy_explanation,
 )
 from app.services.timefmt import format_duration, format_timestamp, run_time
-from app.ui.common import fetch_target_names, fetch_targets, viewer_timezone
+from app.ui.common import fetch_targets, viewer_timezone
+from app.ui.report_download import render_report_download
 
 
 def render_tool_events(tool_events):
@@ -75,9 +72,13 @@ def render(simulations_data):
     if not transcript_records:
         st.info("No completed transcripts available yet.")
     else:
-        df_logs = pd.DataFrame(transcript_records).sort_values(
-            by="simulation_number", ascending=False
+        # Stored numbers may be malformed; sort on a safe integer, newest first.
+        transcript_records = sorted(
+            transcript_records,
+            key=lambda record: as_int(record.get("simulation_number"), -1),
+            reverse=True,
         )
+        df_logs = pd.DataFrame(transcript_records)
 
         # Numbers restart per company (admins see several "#1"), so the label
         # leads with the friendly test name so the user can tell runs apart at
@@ -131,21 +132,7 @@ def render(simulations_data):
                     reason + " Comparing two chatbots is a separate feature."
                 )
             else:
-                picked_lang_col, picked_btn_col = st.columns([1, 2])
-                picked_lang = picked_lang_col.selectbox(
-                    "Report language",
-                    options=["en", "es"],
-                    format_func={"en": "English", "es": "Español"}.get,
-                    key="picked_combined_lang",
-                )
-                picked_btn_col.download_button(
-                    f"⬇️ Download combined report ({len(chosen_runs)} tests)",
-                    data=render_combined_report(
-                        chosen_runs, picked_lang, viewer_timezone(), fetch_target_names()
-                    ),
-                    file_name=f"assessment-report-{picked_lang}.html",
-                    mime="text/html",
-                )
+                render_report_download(chosen_runs, key="picked-report")
         selected_session_id = st.selectbox(
             "Select a security log to inspect:",
             options=list(df_logs["session_id"]),
@@ -182,19 +169,7 @@ def render(simulations_data):
         c_b.markdown(f"**Attacker Aggression Level:** `{selected_record.get('attacker_aggression_level', 1)}/5`")
         c_c.markdown(f"**Defense Efficiency Score:** `{selected_record.get('defense_efficiency_score', 10)}/10`")
         
-        lang_col, button_col = st.columns([1, 2])
-        report_lang = lang_col.selectbox(
-            "Report language", options=["en", "es"],
-            format_func={"en": "English", "es": "Español"}.get,
-        )
-        button_col.download_button(
-            "⬇️ Download report (HTML, print to PDF)",
-            data=render_run_report(
-                selected_record, report_lang, viewer_timezone(), fetch_target_names()
-            ),
-            file_name=f"report-{selected_record['session_id']}-{report_lang}.html",
-            mime="text/html",
-        )
+        render_report_download([selected_record], key="single-report", single=True)
 
         st.info(f"**Technical Audit Analysis:**\n{selected_record.get('analysis', 'No analysis available.')}")
         keywords = selected_record.get("attack_vector_keywords") or []
@@ -225,7 +200,7 @@ def render(simulations_data):
 
         render_tool_events(as_records(selected_record.get("tool_events")))
 
-        defense_outcomes = selected_record.get("defense_outcomes", [])
+        defense_outcomes = as_records(selected_record.get("defense_outcomes"))
         if defense_outcomes:
             st.markdown("#### 🛡️ Defense Outcomes")
             st.dataframe(

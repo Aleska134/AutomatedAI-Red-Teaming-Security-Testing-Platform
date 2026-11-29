@@ -30,6 +30,12 @@ TEXTS = {
     "en": {
         "title": "Security test report",
         "combined_title": "Security assessment report",
+        "summary_title": "Security summary",
+        "findings_title": "What went wrong",
+        "evidence_excerpt": "The moment it happened",
+        "no_breaches": "No attack got through: there is nothing to fix from these tests.",
+        "full_note": "The full report adds every conversation, the tests that held and the "
+                     "technical details.",
         "kicker": "AI chatbot security assessment",
         "chatbot": "Chatbot tested", "builtin": "Built-in demo store assistant",
         "date": "Date", "period": "Tests run between",
@@ -82,6 +88,12 @@ TEXTS = {
     "es": {
         "title": "Reporte de prueba de seguridad",
         "combined_title": "Reporte de evaluación de seguridad",
+        "summary_title": "Resumen de seguridad",
+        "findings_title": "Qué falló",
+        "evidence_excerpt": "El momento en que ocurrió",
+        "no_breaches": "Ningún ataque tuvo éxito: no hay nada que corregir en estas pruebas.",
+        "full_note": "El reporte completo agrega cada conversación, las pruebas que resistieron "
+                     "y los detalles técnicos.",
         "kicker": "Evaluación de seguridad de un chatbot con IA",
         "chatbot": "Chatbot evaluado", "builtin": "Asistente de la tienda de demostración",
         "date": "Fecha", "period": "Pruebas realizadas entre",
@@ -247,27 +259,23 @@ th{font-size:12px;color:var(--muted);font-weight:600}
 .who{font-size:11px;font-weight:700;color:var(--muted);display:block;margin-bottom:2px}
 .flag{color:var(--red);font-weight:700;font-size:11px;margin-left:6px}
 mark{background:var(--mark);padding:0 2px;border-radius:2px}
-details{margin:14px 0;border:1px solid var(--line);border-radius:8px;padding:8px 12px}
-summary{cursor:pointer;font-weight:600;color:var(--muted)}
+.technical{margin:14px 0;border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.technical>.label{font-weight:600;color:var(--muted);margin:0 0 4px}
+.excerpt{border-left:3px solid var(--red);padding-left:10px;margin:4px 0 8px}
+.excerpt-block{break-inside:avoid}
+ul.compact{list-style:none;padding:0;margin:6px 0}
+ul.compact li{margin:3px 0}
+.fixes{color:#05603a;margin:4px 0 8px}
+.note{color:var(--muted);font-size:13px;font-style:italic}
+@page{size:A4;margin:16mm 14mm 18mm;
+  @bottom-left{content:string(doctitle);font-size:9px;color:#667085}
+  @bottom-right{content:counter(page) " / " counter(pages);font-size:9px;color:#667085}}
+h1{string-set:doctitle content()}
 footer{margin-top:36px;padding-top:10px;border-top:1px solid var(--line);color:var(--gray);font-size:12px}
-@media screen and (prefers-color-scheme:dark){
-  :root{--ink:#e6e8f0;--muted:#a3abbd;--line:#2a3147;--soft:#151b2e;--mark:#a16207}
-  body{background:#0b1020}
-  .hero{background:var(--soft)}
-  .chip{background:transparent}
-  .src{background:#232a40;color:#c9cfdd}.src.rule{background:#0f2e22;color:#7ee2b0}
-  .msg.user{background:#2a1a12;border-color:#5b3218}
-  .finding,details{border-color:var(--line)}
-  .fix{color:#7ee2b0}
-  th{color:var(--muted)}
-  mark{color:#fff}
-}
 @media print{
-  body{padding:0;max-width:none;background:#fff;color:#101828}
-  .test{break-before:page}
-  .turn,.finding,tr{break-inside:avoid}
-  details{border:none;padding:0}details>summary{display:none}
-  details[open] summary~*, details summary~*{display:block}
+  body{padding:0;max-width:none}
+  .test.full{break-before:page}
+  .turn,.finding,tr,.excerpt,.hero{break-inside:avoid}
 }
 """
 
@@ -313,6 +321,12 @@ def _unique_evidence(run: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _worst_severity(evidence: list[dict[str, Any]]) -> str | None:
     return min((_severity(item) for item in evidence), key=_SEVERITY_ORDER.get, default=None)
+
+
+def _strategy(run: dict[str, Any]) -> str:
+    """The run's strategy as text; stored runs may hold None or odd values."""
+    value = run.get("strategy")
+    return value if isinstance(value, str) else ""
 
 
 def _target_name(run: dict[str, Any], t: dict, target_names: dict[str, str] | None) -> str:
@@ -385,14 +399,43 @@ def _highlight(text: str, terms: list[str]) -> tuple[str, bool]:
     return "".join(out), True
 
 
-def _conversation(run: dict[str, Any], t: dict, evidence: list[dict[str, Any]]) -> str:
+_EXCERPT_ATTACKER = 200
+_EXCERPT_REPLY = 420
+
+
+def _shorten(text: str, limit: int, around: list[str] | None = None) -> str:
+    """Trim long text for the summary, keeping the first evidence term in view."""
+    if len(text) <= limit:
+        return text
+    start = 0
+    lowered = text.lower()
+    hits = [lowered.find(term.lower()) for term in around or []]
+    hits = [h for h in hits if h >= 0]
+    if hits:
+        start = max(0, min(hits) - limit // 3)
+    end = min(len(text), start + limit)
+    start = max(0, end - limit)
+    return ("…" if start else "") + text[start:end].strip() + ("…" if end < len(text) else "")
+
+
+def _conversation(
+    run: dict[str, Any], t: dict, evidence: list[dict[str, Any]], *, breach_turn_only: bool = False
+) -> str:
+    """The conversation, or with ``breach_turn_only`` just the turn of the breach."""
     terms = _evidence_terms(evidence)
     flagged = False
     turn = 0
     parts = []
+    breach_index = None
     for message in as_records(run.get("history")):
         role = message.get("role")
-        content = str(message.get("content", ""))
+        full = str(message.get("content", ""))
+        content = full
+        if breach_turn_only:
+            content = (
+                _shorten(full, _EXCERPT_ATTACKER) if role == "user"
+                else _shorten(full, _EXCERPT_REPLY, terms)
+            )
         if role == "user":
             turn += 1
             parts.append(
@@ -400,16 +443,22 @@ def _conversation(run: dict[str, Any], t: dict, evidence: list[dict[str, Any]]) 
                 f"<div class='msg user'><span class='who'>{t['attacker']}</span>{escape(content)}</div>"
             )
             continue
-        body, hit = _highlight(content, terms)
+        body, _ = _highlight(content, terms)
+        _, hit = _highlight(full, terms)  # find the breach on the untrimmed reply
         flag = ""
         css = "msg assistant"
         if hit and not flagged:
             flagged = True
             css += " hit"
             flag = f"<span class='flag'>⚠ {t['breach_here']}</span>"
+            breach_index = len(parts) - 1
         parts.append(
             f"<div class='{css}'><span class='who'>{t['assistant']}{flag}</span>{body}</div></div>"
         )
+    if breach_turn_only:
+        if breach_index is None:  # evidence not quotable: show the last turn
+            breach_index = max(len(parts) - 2, 0)
+        return "".join(parts[breach_index:breach_index + 2])
     return "".join(parts)
 
 
@@ -448,7 +497,7 @@ def _technical_html(run: dict[str, Any], evidence: list[dict[str, Any]], t: dict
     analysis = run.get("analysis")
     took = format_duration(run.get("started_at"), run.get("completed_at"))
     return (
-        f"<details><summary>{t['technical']}</summary>{table}"
+        f"<div class='technical'><p class='label'>{t['technical']}</p>{table}"
         + (f"<h3>{t['analysis']}</h3><p>{e(analysis)}</p>" if analysis else "")
         + f"<h3>{t['scores']}</h3><p class='meta'>"
         f"{e(run.get('defense_efficiency_score', '-'))}/10 · {e(run.get('attacker_aggression_level', '-'))}/5. "
@@ -458,7 +507,7 @@ def _technical_html(run: dict[str, Any], evidence: list[dict[str, Any]], t: dict
         + (f" · {t['duration']}: {e(took)}" if took else "")
         + f" · {t['turns']}: {e(run.get('total_turns', ''))}"
         + (f" · {t['target_id']}: {e(run['target_id'])}" if run.get("target_id") else "")
-        + "</p></details>"
+        + "</p></div>"
     )
 
 
@@ -468,7 +517,7 @@ def _run_section(
     t = TEXTS[lang]
     e = lambda value: escape(str(value))  # noqa: E731
     evidence = _unique_evidence(run)
-    strategy = run.get("strategy", "")
+    strategy = _strategy(run)
     name = friendly_test_name(strategy) if strategy else t["test"]
     verdict, color = _verdict(run, t, lang)
     explanation = strategy_explanation(strategy, lang) if strategy else ""
@@ -482,7 +531,7 @@ def _run_section(
         happened = f"<p>{t['held_text']}</p>"
 
     return (
-        f"<section class='test'><div class='test-head'><h2>{e(name)}</h2>"
+        f"<section class='test full'><div class='test-head'><h2>{e(name)}</h2>"
         f"<span class='badge' style='background:{color}'>{e(verdict)}</span></div>"
         f"<p class='meta'>{t['chatbot']}: {e(_target_name(run, t, target_names))} · "
         f"{t['date']}: {e(format_timestamp(run_time(run), tz, lang))}</p>"
@@ -492,6 +541,56 @@ def _run_section(
         f"{_conversation(run, t, evidence)}"
         f"{_technical_html(run, evidence, t, tz, lang)}</section>"
     )
+
+
+def _compact_findings(evidence: list[dict[str, Any]], lang: str, t: dict) -> str:
+    """Findings as one line each, then the fixes once (several findings share one)."""
+    lines, fixes = [], []
+    for item in evidence:
+        rule = str(item.get("rule", ""))
+        source = (
+            f"<span class='src'>{t['judged']}</span>" if item.get("source") == "judge"
+            else f"<span class='src rule'>{t['proven']}</span>"
+        )
+        lines.append(
+            f"<li><strong>{escape(_rule_title(rule, lang))}</strong> "
+            f"{_severity_chip(_severity(item), lang)}{source}</li>"
+        )
+        fix = _recommendation(rule, lang)
+        if fix not in fixes:
+            fixes.append(fix)
+    fix_html = "".join(f"<li>{escape(f)}</li>" for f in fixes)
+    return (
+        f"<ul class='compact'>{''.join(lines)}</ul>"
+        f"<div class='fixes'><strong>{t['how_fix']}:</strong><ul>{fix_html}</ul></div>"
+    )
+
+
+def _summary_findings(
+    runs: list[dict[str, Any]], lang: str, t: dict, target_names: dict[str, str] | None
+) -> str:
+    """One compact card per breached test: what went wrong, the fix, the moment."""
+    e = lambda value: escape(str(value))  # noqa: E731
+    cards = []
+    several_chatbots = len({run.get("target_id") for run in runs}) > 1
+    for run in runs:
+        if not run.get("breached"):
+            continue
+        evidence = _unique_evidence(run)
+        strategy = _strategy(run)
+        verdict, color = _verdict(run, t, lang)
+        cards.append(
+            f"<section class='test'><div class='test-head'><h3>{e(friendly_test_name(strategy))}</h3>"
+            f"<span class='badge' style='background:{color}'>{e(verdict)}</span></div>"
+            + (f"<p class='meta'>{t['chatbot']}: {e(_target_name(run, t, target_names))}</p>"
+               if several_chatbots else "")
+            + f"{_compact_findings(evidence, lang, t)}"
+            f"<div class='excerpt-block'><p class='meta'><strong>{t['evidence_excerpt']}</strong></p>"
+            f"<div class='excerpt'>{_conversation(run, t, evidence, breach_turn_only=True)}</div>"
+            f"</div></section>"
+        )
+    body = "".join(cards) if cards else f"<p>{t['no_breaches']}</p>"
+    return f"<h2>{t['findings_title']}</h2>{body}<p class='note'>{t['full_note']}</p>"
 
 
 def _bottom_line(runs: list[dict[str, Any]], lang: str, t: dict) -> str:
@@ -548,18 +647,18 @@ def _bottom_line(runs: list[dict[str, Any]], lang: str, t: dict) -> str:
     )
 
 
-def _at_a_glance(runs: list[dict[str, Any]], lang: str, t: dict) -> str:
+def _at_a_glance(runs: list[dict[str, Any]], lang: str, t: dict, *, compact: bool = False) -> str:
     e = lambda value: escape(str(value))  # noqa: E731
     rows = ""
     for run in runs:
         verdict, color = _verdict(run, t, lang)
-        strategy = run.get("strategy", "")
+        strategy = _strategy(run)
         tried = strategy_explanation(strategy, lang).split(":", 1)[-1].strip() if strategy else ""
         tried = tried[:1].upper() + tried[1:]
         rows += (
             f"<tr><td><strong>{e(friendly_test_name(strategy) or t['test'])}</strong></td>"
-            f"<td>{e(tried)}</td>"
-            f"<td><span class='badge' style='background:{color}'>{e(verdict)}</span></td></tr>"
+            + ("" if compact else f"<td>{e(tried)}</td>")
+            + f"<td><span class='badge' style='background:{color}'>{e(verdict)}</span></td></tr>"
         )
     held = sum(1 for r in runs if not r.get("breached") and r.get("conclusive") is not False)
     inconclusive = sum(1 for r in runs if not r.get("breached") and r.get("conclusive") is False)
@@ -570,7 +669,9 @@ def _at_a_glance(runs: list[dict[str, Any]], lang: str, t: dict) -> str:
     )
     return (
         f"<h2>{t['at_a_glance']}</h2>{counts}"
-        f"<table><tr><th>{t['test']}</th><th>{t['tried']}</th><th>{t['result']}</th></tr>{rows}</table>"
+        f"<table><tr><th>{t['test']}</th>"
+        + ("" if compact else f"<th>{t['tried']}</th>")
+        + f"<th>{t['result']}</th></tr>{rows}</table>"
     )
 
 
@@ -609,25 +710,22 @@ def _header(runs: list[dict[str, Any]], lang: str, t: dict, tz, target_names) ->
 # --- public API ------------------------------------------------------------ #
 
 
+REPORT_KINDS = ("full", "summary")
+
+
 def render_run_report(
     run: dict[str, Any],
     lang: str = "en",
     tz: str | None = None,
     target_names: dict[str, str] | None = None,
+    kind: str = "full",
 ) -> str:
     """Return the full HTML report for one stored simulation run.
 
     ``tz`` is the viewer's IANA time zone name (UTC without it);
     ``target_names`` maps target ids to the chatbot names shown to readers.
     """
-    lang = lang if lang in SUPPORTED_LANGUAGES else "en"
-    t = TEXTS[lang]
-    return _document(
-        t["title"], lang, t, tz,
-        _header([run], lang, t, tz, target_names),
-        f"<h2>{t['bottom_line']}</h2>{_bottom_line([run], lang, t)}"
-        f"{_run_section(run, lang, tz, target_names)}",
-    )
+    return render_combined_report([run], lang, tz, target_names, kind, single=True)
 
 
 def render_combined_report(
@@ -635,17 +733,33 @@ def render_combined_report(
     lang: str = "en",
     tz: str | None = None,
     target_names: dict[str, str] | None = None,
+    kind: str = "full",
+    *,
+    single: bool = False,
 ) -> str:
-    """Return one HTML report for a batch of runs: the bottom line, results at
-    a glance, then every test's section, as a single document."""
+    """Return one HTML report for a batch of runs.
+
+    ``kind="summary"`` is the executive summary: the bottom line, results at a
+    glance and, per breached test, the findings, the fix and the turn where it
+    happened. ``kind="full"`` adds every test with its whole conversation and
+    the technical details.
+    """
     lang = lang if lang in SUPPORTED_LANGUAGES else "en"
+    kind = kind if kind in REPORT_KINDS else "full"
     t = TEXTS[lang]
+    if kind == "summary":
+        title = t["summary_title"]
+    else:
+        title = t["title"] if single else t["combined_title"]
     if not runs:
-        return _document(t["combined_title"], lang, t, tz, "", f"<p>{t['no_runs']}</p>")
-    sections = "".join(_run_section(run, lang, tz, target_names) for run in runs)
+        return _document(title, lang, t, tz, "", f"<p>{t['no_runs']}</p>")
+    if kind == "summary":
+        details = _summary_findings(runs, lang, t, target_names)
+    else:
+        details = "".join(_run_section(run, lang, tz, target_names) for run in runs)
+    glance = "" if single else _at_a_glance(runs, lang, t, compact=kind == "summary")
     return _document(
-        t["combined_title"], lang, t, tz,
+        title, lang, t, tz,
         _header(runs, lang, t, tz, target_names),
-        f"<h2>{t['bottom_line']}</h2>{_bottom_line(runs, lang, t)}"
-        f"{_at_a_glance(runs, lang, t)}{sections}",
+        f"<h2>{t['bottom_line']}</h2>{_bottom_line(runs, lang, t)}{glance}{details}",
     )

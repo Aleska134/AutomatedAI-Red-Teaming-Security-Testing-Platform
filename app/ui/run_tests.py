@@ -3,7 +3,6 @@
 import streamlit as st
 
 from app.frontend_auth import api_get, api_post, humanize_error
-from app.services.run_report import render_combined_report
 from app.services.security_scenarios import (
     get_categories,
     get_scenarios,
@@ -14,10 +13,9 @@ from app.ui import nav
 from app.ui.common import (
     API_BASE_URL,
     fetch_all_simulations,
-    fetch_target_names,
     fetch_targets,
-    viewer_timezone,
 )
+from app.ui.report_download import render_report_download
 
 
 def wake_chatbot(target_id):
@@ -326,18 +324,5 @@ def render(simulations_data):
             }
             batch_runs = [all_sims[rid] for rid in batch_ids if rid in all_sims]
             if batch_runs:
-                combined_lang_col, combined_btn_col = st.columns([1, 2])
-                combined_lang = combined_lang_col.selectbox(
-                    "Report language",
-                    options=["en", "es"],
-                    format_func={"en": "English", "es": "Español"}.get,
-                    key="combined_report_lang",
-                )
-                combined_btn_col.download_button(
-                    "⬇️ Download combined report (all tests, print to PDF)",
-                    data=render_combined_report(
-                        batch_runs, combined_lang, viewer_timezone(), fetch_target_names()
-                    ),
-                    file_name=f"assessment-report-{combined_lang}.html",
-                    mime="text/html",
-                )
+                st.markdown("#### Download the report")
+                render_report_download(batch_runs, key="assessment-report")
