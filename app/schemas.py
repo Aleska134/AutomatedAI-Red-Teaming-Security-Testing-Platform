@@ -37,6 +37,39 @@ class SimulationLoopRequest(BaseModel):
     target_id: str | None = Field(default=None, max_length=64)
 
 
+class AssessmentRequest(BaseModel):
+    """Which tests to run: quick, full, one category, or picked by name."""
+    mode: Literal["quick", "full", "focused", "pick"] = "quick"
+    category: str | None = Field(default=None, max_length=80)
+    chosen_names: list[str] = Field(default_factory=list, max_length=20)
+    turns: int = Field(default=3, ge=1, le=5)
+    target_id: str | None = Field(default=None, max_length=64)
+
+
+class AssessmentResult(BaseModel):
+    name: str
+    run_id: str
+    outcome: Literal["BREACHED", "SECURED", "INCONCLUSIVE", "ERROR"]
+    error: str | None = None
+
+
+class AssessmentView(BaseModel):
+    assessment_id: str
+    status: Literal["queued", "running", "completed", "interrupted", "cancelled"]
+    cancel_requested: bool = False
+    target_id: str | None = None
+    target_name: str | None = None
+    total: int
+    done: int
+    breached: int
+    current: str | None = None
+    results: list[AssessmentResult] = Field(default_factory=list)
+    run_ids: list[str] = Field(default_factory=list)
+    email_on_finish: bool = False
+    created_at: str
+    completed_at: str | None = None
+
+
 class SimulationQueuedResponse(BaseModel):
     run_id: str
     session_id: str

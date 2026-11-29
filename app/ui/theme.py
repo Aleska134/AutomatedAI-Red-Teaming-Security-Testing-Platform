@@ -73,6 +73,9 @@ section[data-testid="stSidebar"] { border-right: 1px solid var(--hairline); }
 .feature .icon { font-size:22px; }
 .feature .t { font-weight:700; margin:6px 0 2px; }
 .feature .d { color: var(--subtle); font-size:14px; line-height:1.45; }
+.credit { font-size:12px; color: var(--subtle); opacity:.8; margin-top:28px; }
+.credit a { color: inherit; text-decoration: none; border-bottom: 1px dotted currentColor; }
+.credit a:hover { opacity: 1; }
 </style>
 """
 
@@ -99,5 +102,18 @@ report with the evidence and how to fix each problem.</p>
     <div class="d">A report anyone can read: what happened, why it matters and what to fix first.</div></div>
 </div>
 """,
+        unsafe_allow_html=True,
+    )
+
+
+CREATOR_NAME = "Aleska P. Braschi"
+CREATOR_URL = "https://github.com/Aleska134"
+
+
+def credit() -> None:
+    """A quiet line crediting the creator. Kept out of customer reports."""
+    st.markdown(
+        f"<div class='credit'>Built by <a href='{CREATOR_URL}' target='_blank' "
+        f"rel='noopener'>{CREATOR_NAME} ↗</a></div>",
         unsafe_allow_html=True,
     )

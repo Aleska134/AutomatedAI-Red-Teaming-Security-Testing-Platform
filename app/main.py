@@ -6,6 +6,7 @@ from app.auth.router import router as auth_router
 from app.database import ping_database
 from app.routers import router as api_router  # <-- Importamos nuestro router
 from app.services.accounts import ensure_admin_user
+from app.services.assessments import mark_interrupted
 from app.services.commerce import seed_commerce_data
 from app.services.demo import purge_expired_demos
 
@@ -18,6 +19,7 @@ async def lifespan(_: FastAPI):
     seed_commerce_data()
     ensure_admin_user()
     purge_expired_demos()
+    mark_interrupted()
     yield
 
 
