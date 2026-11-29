@@ -49,7 +49,7 @@ def fetch_targets():
     return response.json() if response.status_code == 200 else []
 
 
-def target_names() -> dict:
+def fetch_target_names() -> dict:
     """Chatbot names by target id, so reports never show raw ids."""
     try:
         return {t["target_id"]: t["name"] for t in fetch_targets()}

@@ -15,6 +15,7 @@ from app.ui import nav
 from app.ui.common import (
     API_BASE_URL,
     fetch_all_simulations,
+    fetch_target_names,
     fetch_targets,
     run_security_test,
     viewer_timezone,
@@ -275,7 +276,7 @@ def render(simulations_data):
                 combined_btn_col.download_button(
                     "⬇️ Download combined report (all tests, print to PDF)",
                     data=render_combined_report(
-                        batch_runs, combined_lang, viewer_timezone(), target_names()
+                        batch_runs, combined_lang, viewer_timezone(), fetch_target_names()
                     ),
                     file_name=f"assessment-report-{combined_lang}.html",
                     mime="text/html",
