@@ -42,6 +42,18 @@ MODE_KEYS = {
 }
 
 
+def _demo_quota():
+    """The demo's daily allowance, or None for company accounts or when unknown."""
+    try:
+        response = api_get(API_BASE_URL, "/assessments/quota", timeout=30)
+    except Exception:  # noqa: BLE001 - the server still enforces the limit
+        return None
+    if response.status_code != 200:
+        return None
+    quota = response.json()
+    return quota if isinstance(quota, dict) and quota.get("limited") else None
+
+
 def _running_assessment():
     """An assessment still running from an earlier visit, so its progress shows again."""
     try:
@@ -242,12 +254,25 @@ def render(simulations_data):
             f"runs). If your attacker/judge use an LLM provider, each run consumes "
             f"API tokens — pick fewer tests or lower the turns to spend less."
         )
+    quota = _demo_quota()
+    out_of_demo_runs = bool(quota) and (
+        quota.get("remaining", 1) == 0 or quota.get("global_remaining", 1) == 0
+    )
+    if quota and not out_of_demo_runs:
+        st.caption(
+            f"Live demo: {quota['remaining']} of {quota['limit']} assessments left today."
+        )
+    if out_of_demo_runs:
+        st.info(
+            "You have used today's demo assessments. Thanks for trying it! To keep "
+            "testing, sign out and create a company account, or come back tomorrow."
+        )
     run_merchant_test = st.button(
         "🚀 Run security assessment",
         type="primary",
         width="stretch",
         disabled=not scenarios or unauthorized is not None
-        or "active_assessment" in st.session_state,
+        or "active_assessment" in st.session_state or out_of_demo_runs,
     )
 
     if run_merchant_test:

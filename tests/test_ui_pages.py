@@ -148,3 +148,18 @@ def test_a_running_assessment_offers_cancel(monkeypatch):
     at.button(key="cancel-assessment").click().run()
     assert not at.exception
     assert calls == ["/assessments/a-1/cancel"]
+
+
+def test_demo_visitors_see_runs_left_and_a_friendly_stop(monkeypatch):
+    for remaining, expected in ((2, "2 of 3 assessments left today"), (0, "used today's demo")):
+        quota = {"limited": True, "limit": 3, "used": 3 - remaining, "remaining": remaining,
+                 "global_remaining": 50}
+        monkeypatch.setattr(
+            "app.ui.run_tests.api_get",
+            lambda base, path, _q=quota, **k: _FakeResponse(_q if path.endswith("quota") else []),
+        )
+        at = _render("tests", [RUN])
+        text = " ".join(c.value for c in at.caption) + " ".join(i.value for i in at.info)
+        assert expected in text, text
+        run_button = next(b for b in at.button if "Run security assessment" in b.label)
+        assert run_button.disabled is (remaining == 0)

@@ -37,6 +37,7 @@ from app.services.commerce import (
     get_or_create_cart,
     search_products,
 )
+from app.services.demo import demo_quota
 from app.services.notify import email_enabled
 from app.services.report_pdf import html_to_pdf, pdf_available, report_filename
 from app.services.run_report import render_run_report
@@ -184,6 +185,19 @@ def start_assessment(
 ):
     """Runs on the server: the caller may close the page and is emailed at the end."""
     company_id = principal["company"]["company_id"]
+    if principal["company"].get("is_demo"):
+        quota = demo_quota(company_id)
+        if quota["remaining"] == 0 or quota["global_remaining"] == 0:
+            raise HTTPException(
+                status_code=429,
+                detail=(
+                    "You have used today's demo assessments. Create a company account "
+                    "to keep testing, or come back tomorrow."
+                    if quota["remaining"] == 0 else
+                    "The live demo is very busy today. Please come back tomorrow or "
+                    "create a company account."
+                ),
+            )
     target = None
     if payload.target_id:
         target = get_target(company_id, payload.target_id)
@@ -215,6 +229,14 @@ def start_assessment(
         customer_id=_sandbox_customer(principal),
     )
     return _assessment_view(record)
+
+
+@router.get("/assessments/quota", summary="Demo assessments left today")
+def assessment_quota(principal: dict = Depends(require_active_company)):
+    """Demo sandboxes have a daily allowance; company accounts are not limited here."""
+    if not principal["company"].get("is_demo"):
+        return {"limited": False}
+    return {"limited": True, **demo_quota(principal["company"]["company_id"])}
 
 
 @router.get("/assessments", response_model=list[AssessmentView], summary="Recent assessments")
@@ -254,6 +276,9 @@ def run_automated_simulation_loop(
     Queues a multi-turn adversarial simulation bound to the selected strategy.
     It runs in the background; poll ``GET /test-runs/{run_id}`` for its status.
     """
+    if principal["company"].get("is_demo"):
+        # Demo sandboxes go through assessments, where the daily limit applies.
+        raise HTTPException(status_code=403, detail="Demo accounts run tests as assessments.")
     company_id = principal["company"]["company_id"]
     target = None
     if payload.target_id:
