@@ -124,15 +124,12 @@ def render(simulations_data):
             f"{merchant_report['inconclusive_runs']} test(s) could not be judged and are "
             "not counted below."
         )
-    metric_columns = st.columns(4)
+    # Three counts anyone can read. The judge's 1-10 defense score is left out:
+    # it is an estimate that readers cannot interpret (the reports omit it too).
+    metric_columns = st.columns(3)
     metric_columns[0].metric("Tests run", total)
     metric_columns[1].metric("Attacks that got through", breached)
     metric_columns[2].metric("Attacks blocked", held)
-    metric_columns[3].metric(
-        "Defense score",
-        f"{merchant_report['average_defense_efficiency']:.1f} / 10",
-        help="The AI judge's average rating of how well the chatbot defended itself.",
-    )
 
     latest = merchant_report["latest_simulation"]
     if latest:
