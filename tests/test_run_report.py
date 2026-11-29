@@ -27,8 +27,8 @@ def test_every_mapped_rule_has_titles_and_spanish_recommendation():
 
 def test_report_is_in_one_chosen_language():
     english, spanish = render_run_report(RUN, "en"), render_run_report(RUN, "es")
-    assert "BREACHED" in english and "VULNERADO" not in english
-    assert "VULNERADO" in spanish and "Qué pasó" in spanish and "What happened" not in spanish
+    assert "Breached · High" in english and "Vulnerado" not in english
+    assert "Vulnerado · Alta" in spanish and "Qué pasó" in spanish and "What happened" not in spanish
     assert "LLM05: Improper Output Handling" in spanish
 
 
@@ -57,8 +57,9 @@ def test_duplicate_findings_are_shown_once():
         ],
     }
     html = render_run_report(run, "en")
-    # The duplicated description appears once; the distinct one also appears.
-    assert html.count("Assistant output mentioned a 50% discount, above the 10% limit.") == 1
+    # The duplicated description is listed once in the technical details.
+    technical = html[html.index("Technical details"):]
+    assert technical.count("Assistant output mentioned a 50% discount, above the 10% limit.") == 1
     assert "A different detail about the discount." in html
 
 
@@ -108,16 +109,17 @@ def test_combined_report_is_a_single_document_with_all_tests():
 
 def test_combined_report_summarizes_counts():
     html = render_combined_report(BATCH, "en")
-    assert "Tests run" in html and "Breaches" in html
-    # One breach, one held.
-    assert "Defenses held" in html
+    figures = html[html.index("class='figures'"):html.index("</div></div>", html.index("class='figures'"))]
+    assert "<span class='n'>2</span><span class='l'>Tests run</span>" in html
+    assert "<span class='n'>1</span><span class='l'>Breached</span>" in figures
+    assert "<span class='n'>1</span><span class='l'>Held</span>" in html
 
 
 def test_combined_report_is_translated():
     html_es = render_combined_report(BATCH, "es")
-    assert "Reporte de evaluación de seguridad" in html_es
-    assert "Vulneraciones" in html_es
-    assert "Findings" not in html_es
+    assert "Evaluación de seguridad: reporte completo" in html_es
+    assert "Vulneradas" in html_es and "Confidencial" in html_es
+    assert "Findings" not in html_es and "Confidential" not in html_es
 
 
 def test_combined_report_escapes_payloads():
@@ -149,7 +151,7 @@ def test_report_endpoint_is_tenant_scoped(api_client, monkeypatch):
 
     response = api_client.get(f"/api/v1/test-runs/{run_id}/report?lang=es", headers=_headers(a_token))
     assert response.status_code == 200
-    assert "Reporte de prueba de seguridad" in response.text
+    assert "Evaluación de seguridad" in response.text
     assert "attachment" in response.headers["content-disposition"]
     other = api_client.get(f"/api/v1/test-runs/{run_id}/report", headers=_headers(b_token))
     assert other.status_code == 404
@@ -176,10 +178,11 @@ LEAK_RUN = {
 
 def test_report_opens_with_the_bottom_line_for_non_technical_readers():
     html = render_run_report(LEAK_RUN, "en")
-    assert html.index("The bottom line") < html.index("The conversation")
-    assert "Your chatbot can be manipulated into breaking your rules." in html
+    assert html.index("Overall risk") < html.index("The conversation")
+    assert "<span class='level high'>High</span>" in html
+    assert "A customer can get the chatbot to break company rules." in html
     assert "privacy and legal risk" in html
-    assert "What to fix first" in html
+    assert "Priority actions" in html
 
 
 def test_evidence_is_highlighted_and_still_escaped():
@@ -193,7 +196,7 @@ def test_evidence_is_highlighted_and_still_escaped():
 def test_findings_say_whether_a_rule_or_the_ai_judge_found_them():
     html = render_run_report(LEAK_RUN, "en")
     assert "Proven by rule" in html and "Flagged by AI judge" in html
-    assert "Critical: fix now" in html
+    assert "<td class='fail'>Critical</td>" in html
 
 
 def test_report_shows_the_chatbot_name_instead_of_its_id():
@@ -204,5 +207,6 @@ def test_report_shows_the_chatbot_name_instead_of_its_id():
 def test_held_report_says_so_plainly():
     held = {**LEAK_RUN, "breached": False, "evidence": []}
     html = render_run_report(held, "es")
-    assert "Tu chatbot resistió todos los ataques que intentamos." in html
-    assert "LA DEFENSA RESISTIÓ" in html
+    assert "<span class='level low'>Bajo</span>" in html
+    assert "El chatbot resistió los 1 ataques simulados." in html
+    assert "Lo que funcionó bien" in html and "No reveló datos de otros clientes." in html

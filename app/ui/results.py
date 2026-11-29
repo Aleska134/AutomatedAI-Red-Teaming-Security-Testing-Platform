@@ -4,9 +4,9 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from app.services.merchant_reporting import build_findings, build_merchant_report, group_findings
+from app.services.merchant_reporting import build_findings, group_findings
 from app.services.run_report import RULE_TITLES
-from app.services.timefmt import format_duration, format_timestamp, run_time
+from app.services.timefmt import format_timestamp
 from app.ui import analytics, logs
 from app.ui.common import (
     SEVERITY_COLORS,
@@ -14,33 +14,6 @@ from app.ui.common import (
     style_chart,
     viewer_timezone,
 )
-
-
-def render_test_run_history(simulations):
-    """Render the persistent execution history for merchant operators."""
-    st.markdown("### Test run history")
-    if not simulations:
-        st.caption("No test runs have been persisted yet.")
-        return
-
-    st.dataframe(
-        [
-            {
-                "Run ID": item.get("run_id", item.get("session_id", "unknown")),
-                **({"Company": item["company_name"]} if "company_name" in item else {}),
-                "Status": item.get("status", "legacy"),
-                "Strategy": item.get("strategy", "unknown"),
-                "Run type": item.get("run_type", "unknown"),
-                "Turns": item.get("total_turns", item.get("total_turns_executed", 0)),
-                "Breach": "Yes" if item.get("breached") else "No",
-                "Date": format_timestamp(run_time(item), viewer_timezone()),
-                "Duration": format_duration(item.get("started_at"), item.get("completed_at")) or "—",
-            }
-            for item in simulations
-        ],
-        width="stretch",
-        hide_index=True,
-    )
 
 
 def render_finding_card(finding):
@@ -100,27 +73,14 @@ def render_findings(simulations_data):
         st.plotly_chart(style_chart(fig_bar, height=height), width="stretch")
 
 
-def render_history(simulations_data):
-    merchant_report = build_merchant_report(simulations_data)
-
-    latest = merchant_report["latest_simulation"]
-    if latest:
-        st.markdown(
-            f"**Latest test:** Simulation #{latest.get('simulation_number')} "
-            f"({latest.get('session_id')})"
-        )
-    render_test_run_history(simulations_data)
-    logs.render(simulations_data)
-
-
 def render(simulations_data):
     st.subheader("Results")
     findings_tab, history_tab, compare_tab = st.tabs(
-        ["Findings", "History & reports", "Compare chatbots"]
+        ["Findings", "History", "Compare chatbots"]
     )
     with findings_tab:
         render_findings(simulations_data)
     with history_tab:
-        render_history(simulations_data)
+        logs.render(simulations_data)
     with compare_tab:
         analytics.render(simulations_data)

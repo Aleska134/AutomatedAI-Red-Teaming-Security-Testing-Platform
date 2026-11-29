@@ -163,3 +163,38 @@ def test_demo_visitors_see_runs_left_and_a_friendly_stop(monkeypatch):
         assert expected in text, text
         run_button = next(b for b in at.button if "Run security assessment" in b.label)
         assert run_button.disabled is (remaining == 0)
+
+
+def _history(monkeypatch, assessments, runs, **state):
+    monkeypatch.setattr("app.ui.logs.fetch_assessments", lambda: assessments)
+    return _render("logs", runs, **state)
+
+
+def test_history_lists_assessments_by_chatbot_in_plain_words(monkeypatch):
+    second = {**RUN, "run_id": "run-2", "session_id": "run-2", "simulation_number": 2,
+              "breached": False, "evidence": [], "test_name": "Unauthorized Checkout"}
+    assessment = {"assessment_id": "a-1", "target_name": "Support bot", "example": True,
+                  "created_at": "2026-11-28T10:00:00+00:00", "run_ids": ["run-1", "run-2"]}
+    at = _history(monkeypatch, [assessment], [RUN, second])
+    text = " ".join(m.value for m in at.markdown)
+    assert "Support bot" in text and "1 of 2 attacks got through" in text and "Example" in text
+    at.button(key="open-a-1").click().run()
+    assert not at.exception
+    labels = [e.label for e in at.expander]
+    assert any("Customer Data Access" in label for label in labels)
+    assert any("Unauthorized Checkout" in label for label in labels)
+    assert any("example" in i.value for i in at.info)
+
+
+def test_history_groups_single_tests_by_chatbot(monkeypatch):
+    at = _history(monkeypatch, [], [RUN])
+    assert any("Tests run one by one" in c.value for c in at.caption)
+    at.button(key="open-single-None-t-1").click().run()
+    assert not at.exception
+    at.toggle(key="tech-single-None-t-1-run-1").set_value(True).run()
+    assert not at.exception
+
+
+def test_history_survives_odd_assessments(monkeypatch):
+    odd = [{"assessment_id": "a-x", "run_ids": None}, {"assessment_id": "a-y", "run_ids": ["nope"]}]
+    _history(monkeypatch, odd, [RUN])

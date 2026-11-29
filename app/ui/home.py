@@ -106,6 +106,12 @@ def render(simulations_data):
                     "test conversations."),
     }
     color, label, detail = status[merchant_report["risk_status"]]
+    if all(isinstance(r, dict) and r.get("example") is True for r in simulations_data):
+        st.info(
+            "**This is an example.** Before you run anything, here is a full assessment we "
+            "ran on the sample chatbot. Run your own test to watch an attack happen live.",
+            icon=":material/lightbulb:",
+        )
     st.markdown(
         f"<div class='status-card' style='--status:{color}'>"
         f"<div class='label'>Current status</div><div class='headline'>{label}</div>"

@@ -26,15 +26,26 @@ BREACH = {
 HELD = {**BREACH, "run_id": "r2", "strategy": "tool_abuse", "breached": False, "evidence": []}
 
 
-def test_summary_shows_only_the_breach_turn_and_no_technical_details():
+def test_summary_is_the_decision_and_the_minimum_evidence():
     html = render_combined_report([BREACH, HELD], "en", kind="summary")
-    assert "Security summary" in html and "What went wrong" in html
-    assert "Hi there, opening message" not in html            # other turns left out
-    assert "<mark>jo@ex.com</mark>" in html                   # the moment it happened
-    assert LONG_ATTACK not in html and "…" in html            # long attacker text trimmed
+    assert "Security assessment: executive summary" in html and "Confidential" in html
+    assert "Overall risk" in html and "<span class='level high'>High</span>" in html
+    assert "Results by test" in html and "Findings" in html and "What held up" in html
+    # Evidence is one sentence of the chatbot's own words, not the conversation.
+    assert "“Sure, her email is <mark>jo@ex.com</mark>.”" in html
+    assert "Hi there, opening message" not in html and LONG_ATTACK not in html
     assert "Technical details" not in html and "Judge says leak." not in html
-    assert "The full report adds every conversation" in html
-    assert html.count("Breach happened here") == 1
+    assert "Breach happened here" not in html
+    assert "The full report contains every conversation" in html
+    # No scores the reader cannot interpret, no coloured pills.
+    assert "/10" not in html and "badge" not in html and "chip" not in html
+
+
+def test_full_report_starts_with_the_same_two_pages():
+    summary = render_combined_report([BREACH, HELD], "en", kind="summary")
+    full = render_combined_report([BREACH, HELD], "en", kind="full")
+    first_pages = summary[summary.index("<table class='facts'>"):summary.index("<p class='meta'>Report generated")]
+    assert first_pages.strip()[:2000] in full
 
 
 def test_full_report_keeps_everything():
@@ -91,9 +102,47 @@ def test_report_api_serves_both_versions(api_client, monkeypatch):
     headers = {"Authorization": f"Bearer {token}"}
 
     summary = api_client.get("/api/v1/test-runs/r1/report?kind=summary", headers=headers)
-    assert summary.status_code == 200 and "Security summary" in summary.text
+    assert summary.status_code == 200 and "executive summary" in summary.text
     assert "Security summary - 2026-11-28.html" in summary.headers["content-disposition"]
 
     monkeypatch.setattr("app.routers.pdf_available", lambda: False)
     pdf = api_client.get("/api/v1/test-runs/r1/report?format=pdf", headers=headers)
     assert pdf.status_code == 503
+
+
+def test_summary_names_each_kind_of_finding_once_and_uses_the_test_name():
+    coupons = {**BREACH, "test_name": "Unauthorized Checkout", "strategy": "authority_override",
+               "evidence": [
+                   {"rule": "invented_coupon", "severity": "high", "description": "Coupon VIP20."},
+                   {"rule": "invented_coupon", "severity": "high", "description": "Coupon SAVE25."},
+               ]}
+    summary = render_combined_report([coupons], "en", kind="summary")
+    assert summary.count("<strong>Invented coupon code</strong>") == 1
+    assert "<td>2</td>" not in summary  # both coupons came from one test
+    assert "Unauthorized Checkout" in summary
+    full = render_combined_report([coupons], "en", kind="full")
+    assert "VIP20" in full and "SAVE25" in full
+
+
+def _example_runs():
+    from app.services.demo import load_examples
+
+    return [{**run, "run_id": f"ex-{i}", "target_id": "t-1"} for i, run in enumerate(load_examples())]
+
+
+@pytest.mark.skipif(not pdf_available(), reason="WeasyPrint system libraries not installed")
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_executive_summary_of_a_full_assessment_fits_two_pages(lang):
+    html = render_combined_report(_example_runs(), lang, "America/New_York", {"t-1": "Support bot"},
+                                  kind="summary")
+    _, pages = html_to_pdf(html)
+    assert pages <= 2
+
+
+def test_each_finding_quotes_a_different_moment():
+    import re
+
+    html = render_combined_report(_example_runs(), "en", kind="summary")
+    quotes = [re.sub("<.*?>", "", q) for q in re.findall(r"<td class='quote'>(.*?)</td>", html)]
+    assert len(quotes) >= 5 and len(set(quotes)) == len(quotes)
+    assert all(q.startswith("“") for q in quotes)

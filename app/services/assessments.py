@@ -126,6 +126,7 @@ def run_assessment(assessment_id: str, *, target: dict | None, customer_id: str)
         create_test_run(
             run_id=run_id, strategy=scenario["strategy"], turns_requested=record["turns"],
             company_id=company_id, target_id=record.get("target_id"),
+            test_name=scenario["name"],
         )
         execute_simulation_run(
             run_id, strategy=scenario["strategy"], turns=record["turns"], history=[],

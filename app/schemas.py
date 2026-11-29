@@ -66,6 +66,7 @@ class AssessmentView(BaseModel):
     results: list[AssessmentResult] = Field(default_factory=list)
     run_ids: list[str] = Field(default_factory=list)
     email_on_finish: bool = False
+    example: bool = False
     created_at: str
     completed_at: str | None = None
 

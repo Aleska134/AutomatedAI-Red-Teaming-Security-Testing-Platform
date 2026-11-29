@@ -19,6 +19,7 @@ def create_test_run(
     run_type: str = "manual",
     company_id: str | None = None,
     target_id: str | None = None,
+    test_name: str | None = None,
 ) -> dict[str, Any]:
     """Create a queued test record before execution begins."""
     timestamp = utc_now()
@@ -29,6 +30,7 @@ def create_test_run(
         "target_id": target_id,
         "run_type": run_type,
         "strategy": strategy,
+        "test_name": test_name,
         "turns_requested": turns_requested,
         "status": "queued",
         "created_at": timestamp,

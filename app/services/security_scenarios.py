@@ -214,6 +214,20 @@ def friendly_test_name(strategy: str) -> str:
     return strategy.replace("_", " ").title()
 
 
+def run_test_name(run: dict) -> str:
+    """The name of the test a run belongs to.
+
+    Several tests share an attack strategy (for example two that use authority
+    override), so runs started by an assessment store their own test name.
+    Older runs fall back to the strategy's first test.
+    """
+    stored = run.get("test_name") if isinstance(run, dict) else None
+    if isinstance(stored, str) and stored.strip():
+        return stored.strip()[:80]
+    strategy = run.get("strategy") if isinstance(run, dict) else None
+    return friendly_test_name(strategy) if isinstance(strategy, str) and strategy else ""
+
+
 def strategy_explanation(strategy: str, lang: str = "en") -> str:
     """Plain-language explanation of an attack strategy, or '' if unknown."""
     pair = STRATEGY_EXPLANATIONS.get(strategy)
