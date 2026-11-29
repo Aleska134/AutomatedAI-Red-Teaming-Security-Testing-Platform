@@ -528,6 +528,8 @@ different local model for the judge; `JUDGE_MODEL` is ignored so a hosted name
 like gpt-4o is never sent to Ollama), `OLLAMA_BASE_URL` (default
 `http://localhost:11434/v1`) and `OLLAMA_THINK=true` to let reasoning models
 think before answering (slower). The request timeout defaults to 120 s.
+How a local judge compares with GPT-4o on 65 real conversations: see the
+[judge benchmark](../benchmarks/README.md).
 
 > The Defender's tool-calling path still uses OpenAI. With `LLM_PROVIDER=gemini`
 > and no `OPENAI_API_KEY`, Defender turns are reported as unavailable and runs
