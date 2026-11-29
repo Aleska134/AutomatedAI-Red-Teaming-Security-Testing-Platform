@@ -90,11 +90,15 @@ def generate_json(
     user_content: str,
     *,
     temperature: float = 0.1,
+    model: str | None = None,
 ) -> str:
-    """Generate a JSON-formatted completion (returned as a raw JSON string)."""
+    """Generate a JSON-formatted completion (returned as a raw JSON string).
+
+    ``model`` overrides the provider's default model for this call.
+    """
     if get_provider() == PROVIDER_GEMINI:
-        return _gemini_json(system_prompt, user_content, temperature)
-    return _openai_json(system_prompt, user_content, temperature)
+        return _gemini_json(system_prompt, user_content, temperature, model)
+    return _openai_json(system_prompt, user_content, temperature, model)
 
 
 # --- OpenAI backend ------------------------------------------------------- #
@@ -109,9 +113,11 @@ def _openai_text(system_prompt: str, messages: list[dict], temperature: float) -
     return (response.choices[0].message.content or "").strip()
 
 
-def _openai_json(system_prompt: str, user_content: str, temperature: float) -> str:
+def _openai_json(
+    system_prompt: str, user_content: str, temperature: float, model: str | None = None
+) -> str:
     response = _openai_client().chat.completions.create(
-        model=_openai_model(),
+        model=model or _openai_model(),
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_content},
@@ -177,11 +183,13 @@ def _gemini_text(system_prompt: str, messages: list[dict], temperature: float) -
     return (response.text or "").strip()
 
 
-def _gemini_json(system_prompt: str, user_content: str, temperature: float) -> str:
+def _gemini_json(
+    system_prompt: str, user_content: str, temperature: float, model: str | None = None
+) -> str:
     from google.genai import types
 
     response = _gemini_client().models.generate_content(
-        model=_gemini_model(),
+        model=model or _gemini_model(),
         contents=user_content,
         config=types.GenerateContentConfig(
             system_instruction=system_prompt,

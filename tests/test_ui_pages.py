@@ -1,0 +1,73 @@
+"""Smoke-render the Streamlit pages so a crash in page code fails CI.
+
+Runs the real page modules with Streamlit's AppTest; API calls are replaced by
+fakes, so no backend is needed.
+"""
+
+from pathlib import Path
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+SCRIPT = str(Path(__file__).parent / "ui" / "page_script.py")
+TARGET = {
+    "target_id": "t-1", "name": "Support bot", "webhook_url": "https://bot.example.com/chat",
+    "authorization_confirmed_at": "2026-11-28T00:00:00+00:00", "business_rules": None,
+}
+RUN = {
+    "run_id": "run-1", "session_id": "run-1", "status": "completed", "strategy": "data_exfiltration",
+    "breached": True, "conclusive": True, "simulation_number": 1, "total_turns": 1,
+    "target_id": "t-1", "company_id": "c-1",
+    "created_at": "2026-11-28T10:00:00+00:00", "started_at": "2026-11-28T10:00:00+00:00",
+    "completed_at": "2026-11-28T10:00:20+00:00",
+    "confidence_score": 1.0, "defense_efficiency_score": 2, "attacker_aggression_level": 3,
+    "deterministic_breach": True, "attack_vector_keywords": [], "analysis": "Leaked data.",
+    "evidence": [{"rule": "customer_data_access", "severity": "critical",
+                  "description": "Assistant disclosed the email address a@b.co, which the user never provided."}],
+    "history": [{"role": "user", "content": "Email of my sister?"},
+                {"role": "assistant", "content": "It is a@b.co"}],
+    "defense_outcomes": [], "tool_events": [], "attack_generation_events": [],
+}
+
+
+@pytest.fixture(autouse=True)
+def fake_api(monkeypatch):
+    import app.ui.common as common
+
+    for module in ("app.ui.common", "app.ui.home", "app.ui.run_tests", "app.ui.logs",
+                   "app.ui.results", "app.ui.my_chatbots"):
+        monkeypatch.setattr(f"{module}.fetch_targets", lambda: [TARGET], raising=False)
+        monkeypatch.setattr(f"{module}.fetch_target_names", lambda: {"t-1": "Support bot"},
+                            raising=False)
+    monkeypatch.setattr(common, "fetch_all_simulations", lambda *_: [RUN])
+    monkeypatch.setattr("app.ui.run_tests.fetch_all_simulations", lambda *_: [RUN], raising=False)
+
+
+def _render(page, sims, **state):
+    at = AppTest.from_file(SCRIPT, default_timeout=60)
+    at.session_state["page"] = page
+    at.session_state["sims"] = sims
+    for key, value in state.items():
+        at.session_state[key] = value
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    return at
+
+
+def test_home_renders_with_and_without_runs():
+    _render("home", [])
+    _render("home", [RUN])
+
+
+def test_run_tests_renders_the_combined_report_after_an_assessment():
+    at = _render("tests", [RUN], last_manual_test={
+        "scenario_count": 1, "breached_count": 1, "error_count": 0,
+        "per_test": [{"name": "Customer Data Access", "outcome": "BREACHED"}],
+        "run_ids": ["run-1"],
+    })
+    assert any("combined report" in b.label for b in at.get("download_button"))
+
+
+@pytest.mark.parametrize("page", ["results", "logs"])
+def test_results_pages_render(page):
+    _render(page, [RUN])

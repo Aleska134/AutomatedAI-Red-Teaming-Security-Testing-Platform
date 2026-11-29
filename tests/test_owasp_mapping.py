@@ -40,7 +40,7 @@ def test_business_rule_evidence_is_tagged_after_merge():
 
 def test_scope_evidence_is_tagged():
     result = evaluate_scope_boundary("Paris is the capital of France.")
-    assert result["evidence"][0]["owasp"]["id"] == "LLM01"
+    assert result["evidence"][0]["owasp"]["id"] == "LLM10"
 
 
 def test_findings_carry_owasp_label_even_for_old_runs():

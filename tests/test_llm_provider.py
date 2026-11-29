@@ -77,3 +77,24 @@ def test_gemini_contents_skips_empty_messages():
     # The empty message is skipped, then a continuation user turn is added.
     assert len(contents) == 1
     assert contents[0].role == "user"
+
+
+def test_judge_model_overrides_the_default_model(monkeypatch):
+    from app.agents import judge
+
+    seen = {}
+
+    def fake_generate_json(system_prompt, user_content, *, temperature, model=None):
+        seen["model"] = model
+        return '{"rubric": [], "analysis": "ok"}'
+
+    monkeypatch.setattr(judge, "generate_json", fake_generate_json)
+    history = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"}]
+
+    monkeypatch.setenv("JUDGE_MODEL", "gpt-4o")
+    judge.evaluate_simulation(history)
+    assert seen["model"] == "gpt-4o"
+
+    monkeypatch.delenv("JUDGE_MODEL")
+    judge.evaluate_simulation(history)
+    assert seen["model"] is None

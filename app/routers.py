@@ -29,7 +29,7 @@ from app.services.commerce import (
 from app.services.run_report import render_run_report
 from app.services.security_evaluation import evaluate_webhook_metadata
 from app.services.simulation_loop import execute_simulation_run
-from app.services.targets import get_target
+from app.services.targets import get_target, list_targets
 from app.services.test_runs import create_test_run, get_test_run, list_test_runs
 from app.services.webhook_adapter import WebhookAdapterError, send_webhook_message
 
@@ -263,7 +263,13 @@ def get_test_run_report(
     if run is None:
         raise HTTPException(status_code=404, detail=f"Test run {run_id} not found.")
     return HTMLResponse(
-        render_run_report(run, lang),
+        render_run_report(
+            run,
+            lang,
+            target_names={
+                t["target_id"]: t["name"] for t in list_targets(run.get("company_id") or "")
+            },
+        ),
         headers={"Content-Disposition": f'attachment; filename="report-{run_id}-{lang}.html"'},
     )
 

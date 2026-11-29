@@ -49,6 +49,14 @@ def fetch_targets():
     return response.json() if response.status_code == 200 else []
 
 
+def fetch_target_names() -> dict:
+    """Chatbot names by target id, so reports never show raw ids."""
+    try:
+        return {t["target_id"]: t["name"] for t in fetch_targets()}
+    except Exception:  # noqa: BLE001 - a report without names is still useful
+        return {}
+
+
 SEVERITY_COLORS = {"CRITICAL": "#b42318", "HIGH": "#ef6820", "MEDIUM": "#f79009", "LOW": "#98a2b3"}
 
 

@@ -1,0 +1,24 @@
+# Dashboard look, also used by Streamlit Community Cloud. Visitors get light or
+# dark mode from their system and can switch in the menu (⋮ → Settings).
+[theme.light]
+primaryColor = "#4f46e5"
+backgroundColor = "#f6f7fb"
+secondaryBackgroundColor = "#eceff5"
+textColor = "#101828"
+
+[theme.light.sidebar]
+backgroundColor = "#ffffff"
+
+[theme.dark]
+primaryColor = "#818cf8"
+backgroundColor = "#0b1020"
+secondaryBackgroundColor = "#1a2035"
+textColor = "#e6e8f0"
+
+[theme.dark.sidebar]
+backgroundColor = "#11162a"
+
+[client]
+# "viewer" keeps the theme switch in the menu but hides Deploy and the
+# developer options.
+toolbarMode = "viewer"

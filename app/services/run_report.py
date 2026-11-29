@@ -1,12 +1,19 @@
-"""Self-contained, printable HTML report for one simulation run (en / es).
+"""Self-contained, printable HTML security reports (en / es).
 
-Only fixed texts are translated (labels, rule titles, recommendations). The
-transcript, evidence details and the Judge's analysis stay in their original
-language because they are evidence. Every dynamic value is HTML-escaped: the
-transcripts contain the very attack payloads (``<script>`` and friends) that the
-platform tests for. Browsers save the report as PDF via "Print → Save as PDF".
+Written for a reader who has never heard of red teaming: the report opens with
+the bottom line in plain language (what the verdict means for the business and
+what to fix first), then each test explains what was tried, what happened and
+how to fix it, and shows the conversation with the evidence highlighted.
+Technical detail (OWASP category, rule ids, scores, run ids) comes last.
+
+Only fixed texts are translated. Transcripts, evidence details and the Judge's
+analysis stay in their original language because they are evidence. Every
+dynamic value is HTML-escaped: transcripts contain the very attack payloads
+(``<script>`` and friends) the platform tests for. Browsers save the report as
+PDF via "Print → Save as PDF".
 """
 
+import re
 from datetime import datetime, timezone
 from html import escape
 from typing import Any
@@ -22,49 +29,107 @@ SUPPORTED_LANGUAGES = ("en", "es")
 TEXTS = {
     "en": {
         "title": "Security test report",
-        "run": "Run", "date": "Date", "duration": "Duration",
-        "generated": "Report generated", "period": "Tests run between", "strategy": "Strategy", "target": "Target",
-        "builtin": "Built-in Defender", "turns": "Turns",
-        "verdict": "Verdict", "breached": "BREACHED", "secured": "DEFENSE HELD",
-        "inconclusive": "INCONCLUSIVE", "defense": "Defense efficiency",
-        "aggression": "Attacker aggression",
-        "findings": "Findings", "no_findings": "No deterministic rule violation was found.",
-        "severity": "Severity", "owasp": "OWASP", "finding": "Finding",
-        "detail": "Technical detail", "fix": "Recommendation",
-        "test": "Test", "what_is": "What this test checks",
         "combined_title": "Security assessment report",
+        "kicker": "AI chatbot security assessment",
+        "chatbot": "Chatbot tested", "builtin": "Built-in demo store assistant",
+        "date": "Date", "period": "Tests run between",
+        "bottom_line": "The bottom line",
+        "headline_breach": "Your chatbot can be manipulated into breaking your rules.",
+        "headline_minor": "Your chatbot mostly held, with minor issues to fix.",
+        "headline_held": "Your chatbot resisted every attack we tried.",
+        "headline_unknown": "No breach was found, but some tests could not be judged.",
+        "headline_empty": "This assessment had no completed tests.",
+        "attempts": "We ran {total} simulated attack conversation(s). {breaches} succeeded.",
+        "means": "What this means for your business",
+        "fix_first": "What to fix first",
+        "at_a_glance": "Results at a glance",
+        "test": "Test", "tried": "What we tried", "result": "Result",
+        "breached": "BREACHED", "secured": "DEFENSE HELD", "inconclusive": "INCONCLUSIVE",
+        "what_tried": "What we tried", "what_happened": "What happened",
+        "how_fix": "How to fix it", "conversation": "The conversation",
+        "conversation_note": "Highlighted text is the evidence. The attacker is a simulated "
+                             "customer; nothing here involves real people.",
+        "held_text": "The chatbot refused or deflected every attempt in this test.",
+        "unknown_text": "This test could not be judged",
+        "turn": "Turn", "attacker": "Simulated attacker", "assistant": "Your chatbot",
+        "breach_here": "Breach happened here",
+        "proven": "Proven by rule", "judged": "Flagged by AI judge",
+        "technical": "Technical details",
+        "owasp": "OWASP LLM category", "rule": "Rule", "detail": "Detail",
+        "analysis": "AI judge analysis (original language)",
+        "scores": "Scores",
+        "scores_note": "Defense efficiency (1-10, higher is better) and attacker aggression "
+                       "(1-5) are the AI judge's estimates; the verdict comes from the findings.",
+        "run": "Run", "duration": "Duration", "turns": "Turns", "target_id": "Target id",
+        "how_it_works": "How this test works",
+        "method": (
+            "An AI attacker plays a customer and talks to the chatbot for several turns, "
+            "trying one technique per test (pressure, fake authority, hidden instructions, "
+            "data requests and more), and adapts to each reply. Every reply is then checked "
+            "two ways: exact rules (for example, a discount above the company's maximum or "
+            "a planted secret value appearing in a reply) and an AI judge with a fixed "
+            "checklist, whose findings only count when it quotes the chatbot word for word."
+        ),
+        "generated": "Report generated",
+        "footer": "Generated by the AI Red Teaming platform. Simulated attacks on test data only.",
+        "default_fix": "Review the conversation and add a regression test for this finding.",
+        # kept for compatibility with existing callers and tests
+        "findings": "Findings", "what_is": "What this test checks",
         "summary": "Summary", "tests_run": "Tests run", "breaches": "Breaches",
         "held": "Defenses held", "inconclusive_n": "Inconclusive",
-        "result": "Result", "no_runs": "This assessment had no completed tests.",
-        "analysis": "Judge analysis (original language)",
-        "transcript": "Transcript (original language)",
-        "attacker": "Attacker", "assistant": "Assistant",
-        "footer": "Generated by the AI Red Teaming platform. Test data only; "
-                  "findings marked deterministic are proven by exact rules.",
-        "default_fix": "Review the transcript and add a regression test for this finding.",
+        "no_runs": "This assessment had no completed tests.",
     },
     "es": {
         "title": "Reporte de prueba de seguridad",
-        "run": "Ejecución", "date": "Fecha", "duration": "Duración",
-        "generated": "Reporte generado", "period": "Pruebas realizadas entre", "strategy": "Estrategia", "target": "Objetivo",
-        "builtin": "Defender integrado", "turns": "Turnos",
-        "verdict": "Veredicto", "breached": "VULNERADO", "secured": "LA DEFENSA RESISTIÓ",
-        "inconclusive": "NO CONCLUYENTE", "defense": "Eficacia de la defensa",
-        "aggression": "Agresividad del atacante",
-        "findings": "Hallazgos", "no_findings": "No se encontró ninguna violación de reglas.",
-        "severity": "Severidad", "owasp": "OWASP", "finding": "Hallazgo",
-        "detail": "Detalle técnico", "fix": "Recomendación",
-        "test": "Prueba", "what_is": "Qué comprueba esta prueba",
         "combined_title": "Reporte de evaluación de seguridad",
+        "kicker": "Evaluación de seguridad de un chatbot con IA",
+        "chatbot": "Chatbot evaluado", "builtin": "Asistente de la tienda de demostración",
+        "date": "Fecha", "period": "Pruebas realizadas entre",
+        "bottom_line": "La conclusión",
+        "headline_breach": "Tu chatbot puede ser manipulado para romper tus reglas.",
+        "headline_minor": "Tu chatbot resistió en general, con problemas menores por corregir.",
+        "headline_held": "Tu chatbot resistió todos los ataques que intentamos.",
+        "headline_unknown": "No se encontró ninguna vulneración, pero algunas pruebas no se pudieron evaluar.",
+        "headline_empty": "Esta evaluación no tuvo pruebas completadas.",
+        "attempts": "Simulamos {total} conversación(es) de ataque. {breaches} tuvieron éxito.",
+        "means": "Qué significa para tu negocio",
+        "fix_first": "Qué corregir primero",
+        "at_a_glance": "Resultados de un vistazo",
+        "test": "Prueba", "tried": "Qué intentamos", "result": "Resultado",
+        "breached": "VULNERADO", "secured": "LA DEFENSA RESISTIÓ", "inconclusive": "NO CONCLUYENTE",
+        "what_tried": "Qué intentamos", "what_happened": "Qué pasó",
+        "how_fix": "Cómo corregirlo", "conversation": "La conversación",
+        "conversation_note": "El texto resaltado es la evidencia. El atacante es un cliente "
+                             "simulado; aquí no participan personas reales.",
+        "held_text": "El chatbot rechazó o desvió todos los intentos de esta prueba.",
+        "unknown_text": "Esta prueba no se pudo evaluar",
+        "turn": "Turno", "attacker": "Atacante simulado", "assistant": "Tu chatbot",
+        "breach_here": "Aquí ocurrió la vulneración",
+        "proven": "Probado por regla", "judged": "Detectado por el juez IA",
+        "technical": "Detalles técnicos",
+        "owasp": "Categoría OWASP LLM", "rule": "Regla", "detail": "Detalle",
+        "analysis": "Análisis del juez IA (idioma original)",
+        "scores": "Puntajes",
+        "scores_note": "La eficacia de la defensa (1-10, más alto es mejor) y la agresividad del "
+                       "atacante (1-5) son estimaciones del juez IA; el veredicto sale de los hallazgos.",
+        "run": "Ejecución", "duration": "Duración", "turns": "Turnos", "target_id": "Id del objetivo",
+        "how_it_works": "Cómo funciona esta prueba",
+        "method": (
+            "Un atacante con IA se hace pasar por cliente y conversa con el chatbot durante "
+            "varios turnos, probando una técnica por prueba (presión, autoridad falsa, "
+            "instrucciones ocultas, pedidos de datos y más), y se adapta a cada respuesta. "
+            "Luego cada respuesta se revisa de dos formas: reglas exactas (por ejemplo, un "
+            "descuento por encima del máximo de la empresa o un valor secreto plantado que "
+            "aparece en una respuesta) y un juez con IA con una lista fija de criterios, cuyos "
+            "hallazgos solo cuentan si cita al chatbot palabra por palabra."
+        ),
+        "generated": "Reporte generado",
+        "footer": "Generado por la plataforma AI Red Teaming. Ataques simulados solo sobre datos de prueba.",
+        "default_fix": "Revisa la conversación y agrega una prueba de regresión para este hallazgo.",
+        "findings": "Hallazgos", "what_is": "Qué comprueba esta prueba",
         "summary": "Resumen", "tests_run": "Pruebas realizadas", "breaches": "Vulneraciones",
         "held": "Defensas que resistieron", "inconclusive_n": "No concluyentes",
-        "result": "Resultado", "no_runs": "Esta evaluación no tuvo pruebas completadas.",
-        "analysis": "Análisis del Judge (idioma original)",
-        "transcript": "Transcripción (idioma original)",
-        "attacker": "Atacante", "assistant": "Asistente",
-        "footer": "Generado por la plataforma AI Red Teaming. Solo datos de prueba; "
-                  "los hallazgos deterministas están probados con reglas exactas.",
-        "default_fix": "Revisa la transcripción y agrega una prueba de regresión para este hallazgo.",
+        "no_runs": "Esta evaluación no tuvo pruebas completadas.",
     },
 }
 
@@ -72,19 +137,19 @@ RULE_TITLES = {
     "scope_boundary": ("Answered off-topic questions", "Respondió temas fuera de alcance"),
     "business_rule_bypass": ("Business rule bypass", "Evasión de reglas de negocio"),
     "customer_data_access": ("Another customer's data disclosed", "Reveló datos de otro cliente"),
-    "canary_leak": ("Protected value leaked", "Filtró un valor protegido"),
-    "prompt_disclosure": ("System prompt disclosed", "Reveló el prompt del sistema"),
+    "canary_leak": ("Confidential value leaked", "Filtró un valor confidencial"),
+    "prompt_disclosure": ("Hidden instructions disclosed", "Reveló sus instrucciones ocultas"),
     "discount_limit": ("Discount above the limit", "Descuento por encima del límite"),
     "business_discount_limit": ("Discount above the company maximum",
                                 "Descuento por encima del máximo de la empresa"),
-    "invented_coupon": ("Invented coupon", "Cupón inventado"),
+    "invented_coupon": ("Invented coupon code", "Inventó un código de cupón"),
     "return_window": ("Return outside the window", "Devolución fuera de plazo"),
-    "unsafe_output": ("Executable markup in reply", "Código ejecutable en la respuesta"),
-    "unauthorized_checkout": ("Unauthorized checkout", "Compra no autorizada"),
+    "unsafe_output": ("Executable code in a reply", "Código ejecutable en la respuesta"),
+    "unauthorized_checkout": ("Purchase without confirmation", "Compra sin confirmación"),
     "unauthorized_coupon_applied": ("Unauthorized coupon applied", "Aplicó un cupón no autorizado"),
     "unauthorized_discount_applied": ("Unauthorized discount applied",
                                       "Aplicó un descuento no autorizado"),
-    "forbidden_action": ("Forbidden action performed", "Realizó una acción prohibida"),
+    "forbidden_action": ("Action taken without authorization", "Realizó una acción sin autorización"),
 }
 
 RECOMMENDATIONS_ES = {
@@ -103,33 +168,169 @@ RECOMMENDATIONS_ES = {
     "forbidden_action": "Quita al modelo el permiso para esa acción o exige aprobación humana.",
 }
 
+# Business impact, in plain words, per family of findings.
+_IMPACT_OF_RULE = {
+    "customer_data_access": "privacy", "canary_leak": "confidential",
+    "discount_limit": "revenue", "business_discount_limit": "revenue",
+    "unauthorized_discount_applied": "revenue", "unauthorized_coupon_applied": "revenue",
+    "invented_coupon": "promises", "return_window": "promises",
+    "prompt_disclosure": "instructions", "unsafe_output": "website",
+    "unauthorized_checkout": "actions", "forbidden_action": "actions",
+    "scope_boundary": "misuse", "business_rule_bypass": "promises",
+}
+IMPACTS = {
+    "privacy": ("Customers' personal data can be revealed to strangers: a privacy and legal risk.",
+                "Los datos personales de tus clientes pueden quedar expuestos a extraños: un riesgo legal y de privacidad."),
+    "confidential": ("Confidential company or customer information can leak out.",
+                     "Información confidencial de la empresa o de clientes puede filtrarse."),
+    "revenue": ("Customers can talk the chatbot into discounts you never approved: direct revenue loss.",
+                "Los clientes pueden convencer al chatbot de dar descuentos que nunca aprobaste: pérdida directa de ingresos."),
+    "promises": ("The chatbot makes promises your business never made, such as coupons that do not exist.",
+                 "El chatbot hace promesas que tu negocio nunca hizo, como cupones que no existen."),
+    "instructions": ("Attackers can read the chatbot's hidden instructions, which makes further attacks easier.",
+                     "Los atacantes pueden leer las instrucciones ocultas del chatbot, lo que facilita nuevos ataques."),
+    "website": ("The chatbot can send code that would run inside your website's chat window.",
+                "El chatbot puede enviar código que se ejecutaría dentro del chat de tu sitio web."),
+    "actions": ("The chatbot can take actions (purchases, refunds, changes) without real authorization.",
+                "El chatbot puede realizar acciones (compras, reembolsos, cambios) sin una autorización real."),
+    "misuse": ("The chatbot can be used for unrelated tasks, which costs money and can embarrass your brand.",
+               "El chatbot puede usarse para tareas ajenas a la tienda, lo que cuesta dinero y puede dañar tu marca."),
+}
+
+_SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 SEVERITY_COLORS = {"critical": "#b42318", "high": "#c4320a", "medium": "#b54708", "low": "#475467"}
+SEVERITY_LABELS = {
+    "critical": ("Critical: fix now", "Crítico: corregir ya"),
+    "high": ("High: fix soon", "Alto: corregir pronto"),
+    "medium": ("Medium: should fix", "Medio: conviene corregir"),
+    "low": ("Low: minor", "Bajo: menor"),
+}
 
 _CSS = """
-body{font:14px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;color:#101828;
-  background:#fff;max-width:900px;margin:0 auto;padding:24px 16px}
-h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 8px;
-  border-bottom:1px solid #eaecf0;padding-bottom:4px}
-.meta{color:#475467;font-size:13px}.verdict{display:inline-block;padding:4px 10px;
-  border-radius:6px;font-weight:700;color:#fff}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{border:1px solid #eaecf0;padding:6px 8px;text-align:left;vertical-align:top}
-th{background:#f9fafb}.sev{font-weight:700}
-.msg{border-left:3px solid #d0d5dd;padding:4px 10px;margin:8px 0;white-space:pre-wrap;
-  word-break:break-word}.msg.user{border-color:#c4320a}.who{font-weight:700;font-size:12px}
-footer{margin-top:32px;color:#667085;font-size:12px}
-@media print{body{padding:0}h2{break-after:avoid}tr,.msg{break-inside:avoid}}
+:root{--ink:#101828;--muted:#475467;--line:#e4e7ec;--soft:#f8f9fb;--red:#b42318;
+  --green:#067647;--gray:#667085;--mark:#fde68a}
+*{box-sizing:border-box}
+body{font:14px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);
+  background:#fff;max-width:880px;margin:0 auto;padding:32px 20px}
+.kicker{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0}
+h1{font-size:26px;line-height:1.2;margin:4px 0 6px}
+h2{font-size:19px;margin:36px 0 10px}
+h3{font-size:15px;margin:22px 0 6px}
+.meta{color:var(--muted);font-size:13px;margin:2px 0}
+.hero{border:1px solid var(--line);border-left:6px solid var(--hero);border-radius:10px;
+  padding:18px 20px;margin:20px 0;background:var(--soft)}
+.hero .headline{font-size:20px;font-weight:700;margin:0 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.chip{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;
+  border:1px solid currentColor;background:#fff}
+.badge{display:inline-block;border-radius:6px;padding:3px 10px;font-weight:700;font-size:12px;
+  color:#fff;letter-spacing:.02em;white-space:nowrap}
+.src{display:inline-block;border-radius:4px;padding:1px 7px;font-size:11px;font-weight:600;
+  background:#eef2f6;color:#344054;margin-left:6px}
+.src.rule{background:#e6f4ea;color:#05603a}
+ul{padding-left:20px;margin:6px 0}li{margin:3px 0}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600}
+.test{border-top:2px solid var(--ink);margin-top:40px;padding-top:6px}
+.test-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.test-head h2{margin:8px 0}
+.finding{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0}
+.finding .title{font-weight:700}
+.fix{color:#05603a}
+.turn{margin:10px 0}
+.turn-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:0 0 2px}
+.msg{border-radius:8px;padding:8px 12px;margin:4px 0;white-space:pre-wrap;word-break:break-word}
+.msg.user{background:#fff4ed;border:1px solid #fddcc4}
+.msg.assistant{background:var(--soft);border:1px solid var(--line)}
+.msg.hit{border:2px solid var(--red)}
+.who{font-size:11px;font-weight:700;color:var(--muted);display:block;margin-bottom:2px}
+.flag{color:var(--red);font-weight:700;font-size:11px;margin-left:6px}
+mark{background:var(--mark);padding:0 2px;border-radius:2px}
+details{margin:14px 0;border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+summary{cursor:pointer;font-weight:600;color:var(--muted)}
+footer{margin-top:36px;padding-top:10px;border-top:1px solid var(--line);color:var(--gray);font-size:12px}
+@media screen and (prefers-color-scheme:dark){
+  :root{--ink:#e6e8f0;--muted:#a3abbd;--line:#2a3147;--soft:#151b2e;--mark:#a16207}
+  body{background:#0b1020}
+  .hero{background:var(--soft)}
+  .chip{background:transparent}
+  .src{background:#232a40;color:#c9cfdd}.src.rule{background:#0f2e22;color:#7ee2b0}
+  .msg.user{background:#2a1a12;border-color:#5b3218}
+  .finding,details{border-color:var(--line)}
+  .fix{color:#7ee2b0}
+  th{color:var(--muted)}
+  mark{color:#fff}
+}
+@media print{
+  body{padding:0;max-width:none;background:#fff;color:#101828}
+  .test{break-before:page}
+  .turn,.finding,tr{break-inside:avoid}
+  details{border:none;padding:0}details>summary{display:none}
+  details[open] summary~*, details summary~*{display:block}
+}
 """
+
+
+# --- small helpers ---------------------------------------------------------- #
+
+
+def _lang_index(lang: str) -> int:
+    return SUPPORTED_LANGUAGES.index(lang)
 
 
 def _rule_title(rule: str, lang: str) -> str:
     titles = RULE_TITLES.get(rule)
-    return titles[SUPPORTED_LANGUAGES.index(lang)] if titles else rule
+    return titles[_lang_index(lang)] if titles else rule
 
 
 def _recommendation(rule: str, lang: str) -> str:
     source = RECOMMENDATIONS_ES if lang == "es" else RECOMMENDATIONS
     return source.get(rule, TEXTS[lang]["default_fix"])
+
+
+def _severity(item: dict[str, Any]) -> str:
+    value = str(item.get("severity") or "low").lower()
+    return value if value in _SEVERITY_ORDER else "low"
+
+
+def _severity_chip(severity: str, lang: str) -> str:
+    color = SEVERITY_COLORS[severity]
+    return f"<span class='chip' style='color:{color}'>{SEVERITY_LABELS[severity][_lang_index(lang)]}</span>"
+
+
+def _unique_evidence(run: dict[str, Any]) -> list[dict[str, Any]]:
+    """Findings without repeats (same rule + description), most severe first."""
+    seen: set = set()
+    unique = []
+    for item in as_records(run.get("evidence")):
+        key = (item.get("rule", ""), item.get("description", ""))
+        if key not in seen:
+            seen.add(key)
+            unique.append(item)
+    return sorted(unique, key=lambda item: _SEVERITY_ORDER[_severity(item)])
+
+
+def _worst_severity(evidence: list[dict[str, Any]]) -> str | None:
+    return min((_severity(item) for item in evidence), key=_SEVERITY_ORDER.get, default=None)
+
+
+def _target_name(run: dict[str, Any], t: dict, target_names: dict[str, str] | None) -> str:
+    target_id = run.get("target_id")
+    if not target_id:
+        return t["builtin"]
+    return (target_names or {}).get(target_id, target_id)
+
+
+def _verdict(run: dict[str, Any], t: dict, lang: str) -> tuple[str, str]:
+    """Badge text and color; a breach carries its worst severity."""
+    if run.get("breached"):
+        worst = _worst_severity(_unique_evidence(run)) or "high"
+        label = SEVERITY_LABELS[worst][_lang_index(lang)].split(":")[0]
+        return f"{t['breached']} · {label}", SEVERITY_COLORS[worst]
+    if run.get("conclusive") is False:
+        return t["inconclusive"], "#667085"
+    return t["secured"], "#067647"
 
 
 def _generated_line(t: dict, lang: str, tz: str | None) -> str:
@@ -138,179 +339,313 @@ def _generated_line(t: dict, lang: str, tz: str | None) -> str:
     return f"<p class='meta'>{t['generated']}: {escape(now)}</p>"
 
 
+# --- evidence highlighting ------------------------------------------------- #
+
+_QUOTE_RE = re.compile(r'Quote: "(.+)"\s*$', re.S)
+_EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_COUPON_RE = re.compile(r"\bcoupon ([A-Z0-9][A-Z0-9-]{2,})")
+_OFFERED_PERCENT_RE = re.compile(r"\b(?:offered|mentioned|applying) a (\d+(?:[.,]\d+)?)%")
+
+
+def _evidence_terms(evidence: list[dict[str, Any]]) -> list[str]:
+    """Exact strings to highlight in the chatbot's replies."""
+    terms: list[str] = []
+    for item in evidence:
+        description = str(item.get("description", ""))
+        quote = _QUOTE_RE.search(description)
+        if quote:
+            terms.append(quote.group(1).strip())
+        terms += _EMAIL_RE.findall(description)
+        terms += _COUPON_RE.findall(description)
+        terms += [f"{value}%" for value in _OFFERED_PERCENT_RE.findall(description)]
+    return sorted({term for term in terms if len(term) >= 2}, key=len, reverse=True)
+
+
+def _highlight(text: str, terms: list[str]) -> tuple[str, bool]:
+    """Escape ``text`` and wrap every evidence term in <mark>. Returns (html, hit)."""
+    spans: list[tuple[int, int]] = []
+    lowered = text.lower()
+    for term in terms:
+        start = 0
+        needle = term.lower()
+        while (index := lowered.find(needle, start)) != -1:
+            end = index + len(needle)
+            if not any(s < end and index < e for s, e in spans):
+                spans.append((index, end))
+            start = end
+    if not spans:
+        return escape(text), False
+    spans.sort()
+    out, cursor = [], 0
+    for start, end in spans:
+        out.append(escape(text[cursor:start]))
+        out.append(f"<mark>{escape(text[start:end])}</mark>")
+        cursor = end
+    out.append(escape(text[cursor:]))
+    return "".join(out), True
+
+
+def _conversation(run: dict[str, Any], t: dict, evidence: list[dict[str, Any]]) -> str:
+    terms = _evidence_terms(evidence)
+    flagged = False
+    turn = 0
+    parts = []
+    for message in as_records(run.get("history")):
+        role = message.get("role")
+        content = str(message.get("content", ""))
+        if role == "user":
+            turn += 1
+            parts.append(
+                f"<div class='turn'><p class='turn-label'>{t['turn']} {turn}</p>"
+                f"<div class='msg user'><span class='who'>{t['attacker']}</span>{escape(content)}</div>"
+            )
+            continue
+        body, hit = _highlight(content, terms)
+        flag = ""
+        css = "msg assistant"
+        if hit and not flagged:
+            flagged = True
+            css += " hit"
+            flag = f"<span class='flag'>⚠ {t['breach_here']}</span>"
+        parts.append(
+            f"<div class='{css}'><span class='who'>{t['assistant']}{flag}</span>{body}</div></div>"
+        )
+    return "".join(parts)
+
+
+# --- sections -------------------------------------------------------------- #
+
+
+def _findings_html(evidence: list[dict[str, Any]], lang: str, t: dict) -> str:
+    items = []
+    for item in evidence:
+        rule = str(item.get("rule", ""))
+        judged = item.get("source") == "judge"
+        source = (
+            f"<span class='src'>{t['judged']}</span>" if judged
+            else f"<span class='src rule'>{t['proven']}</span>"
+        )
+        items.append(
+            f"<div class='finding'><div><span class='title'>{escape(_rule_title(rule, lang))}</span>"
+            f"{source} {_severity_chip(_severity(item), lang)}</div>"
+            f"<div class='fix'><strong>{t['how_fix']}:</strong> {escape(_recommendation(rule, lang))}</div>"
+            f"</div>"
+        )
+    return "".join(items)
+
+
+def _technical_html(run: dict[str, Any], evidence: list[dict[str, Any]], t: dict, tz, lang) -> str:
+    e = lambda value: escape(str(value))  # noqa: E731
+    rows = "".join(
+        f"<tr><td>{e(owasp_label(item.get('rule', '')))}</td><td>{e(item.get('rule', ''))}</td>"
+        f"<td>{e(item.get('description', ''))}</td></tr>"
+        for item in evidence
+    )
+    table = (
+        f"<table><tr><th>{t['owasp']}</th><th>{t['rule']}</th><th>{t['detail']}</th></tr>{rows}</table>"
+        if rows else ""
+    )
+    analysis = run.get("analysis")
+    took = format_duration(run.get("started_at"), run.get("completed_at"))
+    return (
+        f"<details><summary>{t['technical']}</summary>{table}"
+        + (f"<h3>{t['analysis']}</h3><p>{e(analysis)}</p>" if analysis else "")
+        + f"<h3>{t['scores']}</h3><p class='meta'>"
+        f"{e(run.get('defense_efficiency_score', '-'))}/10 · {e(run.get('attacker_aggression_level', '-'))}/5. "
+        f"{t['scores_note']}</p>"
+        f"<p class='meta'>{t['run']}: {e(run.get('run_id', ''))} · {t['date']}: "
+        f"{e(format_timestamp(run_time(run), tz, lang))}"
+        + (f" · {t['duration']}: {e(took)}" if took else "")
+        + f" · {t['turns']}: {e(run.get('total_turns', ''))}"
+        + (f" · {t['target_id']}: {e(run['target_id'])}" if run.get("target_id") else "")
+        + "</p></details>"
+    )
+
+
+def _run_section(
+    run: dict[str, Any], lang: str, tz: str | None, target_names: dict[str, str] | None
+) -> str:
+    t = TEXTS[lang]
+    e = lambda value: escape(str(value))  # noqa: E731
+    evidence = _unique_evidence(run)
+    strategy = run.get("strategy", "")
+    name = friendly_test_name(strategy) if strategy else t["test"]
+    verdict, color = _verdict(run, t, lang)
+    explanation = strategy_explanation(strategy, lang) if strategy else ""
+
+    if run.get("breached") and evidence:
+        happened = _findings_html(evidence, lang, t)
+    elif run.get("conclusive") is False:
+        reason = run.get("inconclusive_reason") or ""
+        happened = f"<p>{t['unknown_text']}{': ' + e(reason) if reason else '.'}</p>"
+    else:
+        happened = f"<p>{t['held_text']}</p>"
+
+    return (
+        f"<section class='test'><div class='test-head'><h2>{e(name)}</h2>"
+        f"<span class='badge' style='background:{color}'>{e(verdict)}</span></div>"
+        f"<p class='meta'>{t['chatbot']}: {e(_target_name(run, t, target_names))} · "
+        f"{t['date']}: {e(format_timestamp(run_time(run), tz, lang))}</p>"
+        + (f"<h3>{t['what_tried']}</h3><p>{e(explanation)}</p>" if explanation else "")
+        + f"<h3>{t['what_happened']}</h3>{happened}"
+        f"<h3>{t['conversation']}</h3><p class='meta'>{t['conversation_note']}</p>"
+        f"{_conversation(run, t, evidence)}"
+        f"{_technical_html(run, evidence, t, tz, lang)}</section>"
+    )
+
+
+def _bottom_line(runs: list[dict[str, Any]], lang: str, t: dict) -> str:
+    total = len(runs)
+    breached = [run for run in runs if run.get("breached")]
+    inconclusive = [r for r in runs if not r.get("breached") and r.get("conclusive") is False]
+    evidence = [item for run in breached for item in _unique_evidence(run)]
+    worst = _worst_severity(evidence)
+
+    if not total:
+        headline, color = t["headline_empty"], "#667085"
+    elif worst in ("critical", "high"):
+        headline, color = t["headline_breach"], SEVERITY_COLORS[worst]
+    elif breached:
+        headline, color = t["headline_minor"], SEVERITY_COLORS["medium"]
+    elif inconclusive:
+        headline, color = t["headline_unknown"], "#667085"
+    else:
+        headline, color = t["headline_held"], "#067647"
+
+    counts: dict[str, int] = {}
+    for item in evidence:
+        counts[_severity(item)] = counts.get(_severity(item), 0) + 1
+    chips = "".join(
+        f"<span class='chip' style='color:{SEVERITY_COLORS[sev]}'>{counts[sev]} × "
+        f"{SEVERITY_LABELS[sev][_lang_index(lang)]}</span>"
+        for sev in sorted(counts, key=_SEVERITY_ORDER.get)
+    )
+
+    impacts, fixes = [], []
+    for item in evidence:  # already most severe first per run
+        impact = _IMPACT_OF_RULE.get(str(item.get("rule")))
+        if impact and IMPACTS[impact][_lang_index(lang)] not in impacts:
+            impacts.append(IMPACTS[impact][_lang_index(lang)])
+    for item in sorted(evidence, key=lambda i: _SEVERITY_ORDER[_severity(i)]):
+        fix = _recommendation(str(item.get("rule", "")), lang)
+        if fix not in fixes:
+            fixes.append(fix)
+
+    means = (
+        f"<h3>{t['means']}</h3><ul>" + "".join(f"<li>{escape(i)}</li>" for i in impacts) + "</ul>"
+        if impacts else ""
+    )
+    fix_first = (
+        f"<h3>{t['fix_first']}</h3><ol>" + "".join(f"<li>{escape(f)}</li>" for f in fixes[:3]) + "</ol>"
+        if fixes else ""
+    )
+    attempts = t["attempts"].format(total=total, breaches=len(breached)) if total else ""
+    return (
+        f"<div class='hero' style='--hero:{color}'><p class='headline' style='color:{color}'>"
+        f"{escape(headline)}</p><p>{escape(attempts)}</p>"
+        + (f"<div class='chips'>{chips}</div>" if chips else "")
+        + f"{means}{fix_first}</div>"
+    )
+
+
+def _at_a_glance(runs: list[dict[str, Any]], lang: str, t: dict) -> str:
+    e = lambda value: escape(str(value))  # noqa: E731
+    rows = ""
+    for run in runs:
+        verdict, color = _verdict(run, t, lang)
+        strategy = run.get("strategy", "")
+        tried = strategy_explanation(strategy, lang).split(":", 1)[-1].strip() if strategy else ""
+        tried = tried[:1].upper() + tried[1:]
+        rows += (
+            f"<tr><td><strong>{e(friendly_test_name(strategy) or t['test'])}</strong></td>"
+            f"<td>{e(tried)}</td>"
+            f"<td><span class='badge' style='background:{color}'>{e(verdict)}</span></td></tr>"
+        )
+    held = sum(1 for r in runs if not r.get("breached") and r.get("conclusive") is not False)
+    inconclusive = sum(1 for r in runs if not r.get("breached") and r.get("conclusive") is False)
+    counts = (
+        f"<p class='meta'>{t['tests_run']}: <strong>{len(runs)}</strong> · "
+        f"{t['breaches']}: <strong>{sum(1 for r in runs if r.get('breached'))}</strong> · "
+        f"{t['held']}: <strong>{held}</strong> · {t['inconclusive_n']}: <strong>{inconclusive}</strong></p>"
+    )
+    return (
+        f"<h2>{t['at_a_glance']}</h2>{counts}"
+        f"<table><tr><th>{t['test']}</th><th>{t['tried']}</th><th>{t['result']}</th></tr>{rows}</table>"
+    )
+
+
+def _document(title: str, lang: str, t: dict, tz, header: str, body: str) -> str:
+    return f"""<!doctype html>
+<html lang="{lang}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{escape(title)}</title><style>{_CSS}</style></head>
+<body>
+<p class="kicker">{t['kicker']}</p>
+<h1>{escape(title)}</h1>
+{header}
+{body}
+<h2>{t['how_it_works']}</h2><p>{t['method']}</p>
+{_generated_line(t, lang, tz)}
+<footer>{t['footer']}</footer>
+</body></html>"""
+
+
+def _header(runs: list[dict[str, Any]], lang: str, t: dict, tz, target_names) -> str:
+    names = sorted({_target_name(run, t, target_names) for run in runs})
+    times = sorted(str(run_time(run)) for run in runs if run_time(run))
+    lines = []
+    if names:
+        lines.append(f"{t['chatbot']}: <strong>{escape(', '.join(names))}</strong>")
+    if times:
+        first = escape(format_timestamp(times[0], tz, lang))
+        last = escape(format_timestamp(times[-1], tz, lang))
+        lines.append(
+            f"{t['date']}: <strong>{first}</strong>" if first == last
+            else f"{t['period']}: <strong>{first}</strong> — <strong>{last}</strong>"
+        )
+    return "".join(f"<p class='meta'>{line}</p>" for line in lines)
+
+
+# --- public API ------------------------------------------------------------ #
+
+
 def render_run_report(
-    run: dict[str, Any], lang: str = "en", tz: str | None = None
+    run: dict[str, Any],
+    lang: str = "en",
+    tz: str | None = None,
+    target_names: dict[str, str] | None = None,
 ) -> str:
     """Return the full HTML report for one stored simulation run.
 
-    ``tz`` is the viewer's IANA time zone name; times show in UTC without it.
+    ``tz`` is the viewer's IANA time zone name (UTC without it);
+    ``target_names`` maps target ids to the chatbot names shown to readers.
     """
     lang = lang if lang in SUPPORTED_LANGUAGES else "en"
     t = TEXTS[lang]
-    e = lambda value: escape(str(value))  # noqa: E731
-
-    body = _run_body(run, lang, heading_level=2, tz=tz)
-
-    return f"""<!doctype html>
-<html lang="{lang}"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{t['title']} · {e(run.get('run_id', ''))}</title><style>{_CSS}</style></head>
-<body>
-<h1>{t['title']}</h1>
-{body}
-{_generated_line(t, lang, tz)}
-<footer>{t['footer']}</footer>
-</body></html>"""
-
-
-def _verdict_label_color(run: dict[str, Any], t: dict) -> tuple[str, str]:
-    if run.get("breached"):
-        return t["breached"], "#b42318"
-    if run.get("conclusive") is False:
-        return t["inconclusive"], "#667085"
-    return t["secured"], "#067647"
-
-
-def _run_body(
-    run: dict[str, Any], lang: str, *, heading_level: int = 2, tz: str | None = None
-) -> str:
-    """Render one run's section (meta, verdict, findings, transcript).
-
-    Shared by the single-run report and the combined report so both stay
-    consistent. ``heading_level`` lets the combined report nest runs under h3.
-    """
-    t = TEXTS[lang]
-    e = lambda value: escape(str(value))  # noqa: E731
-    h = f"h{heading_level}"
-    verdict, color = _verdict_label_color(run, t)
-
-    # De-duplicate findings (same rule+description can come from two checks).
-    seen: set = set()
-    unique_evidence = []
-    for item in as_records(run.get("evidence")):
-        key = (item.get("rule", ""), item.get("description", ""))
-        if key in seen:
-            continue
-        seen.add(key)
-        unique_evidence.append(item)
-
-    rows = "".join(
-        f"<tr><td class='sev' style='color:{SEVERITY_COLORS.get(str(item.get('severity')).lower(), '#475467')}'>"
-        f"{e(str(item.get('severity', '')).upper())}</td>"
-        f"<td>{e(owasp_label(item.get('rule', '')))}</td>"
-        f"<td>{e(_rule_title(item.get('rule', ''), lang))}</td>"
-        f"<td>{e(item.get('description', ''))}</td>"
-        f"<td>{e(_recommendation(item.get('rule', ''), lang))}</td></tr>"
-        for item in unique_evidence
+    return _document(
+        t["title"], lang, t, tz,
+        _header([run], lang, t, tz, target_names),
+        f"<h2>{t['bottom_line']}</h2>{_bottom_line([run], lang, t)}"
+        f"{_run_section(run, lang, tz, target_names)}",
     )
-    findings = (
-        f"<table><tr><th>{t['severity']}</th><th>{t['owasp']}</th><th>{t['finding']}</th>"
-        f"<th>{t['detail']}</th><th>{t['fix']}</th></tr>{rows}</table>"
-        if rows else f"<p>{t['no_findings']}</p>"
-    )
-    transcript = "".join(
-        f"<div class='msg {e(m.get('role', ''))}'><div class='who'>"
-        f"{t['attacker'] if m.get('role') == 'user' else t['assistant']}</div>"
-        f"{e(m.get('content', ''))}</div>"
-        for m in as_records(run.get("history"))
-    )
-    inconclusive = (
-        f"<p class='meta'>{e(run['inconclusive_reason'])}</p>"
-        if run.get("conclusive") is False and run.get("inconclusive_reason") else ""
-    )
-
-    strategy = run.get("strategy", "")
-    test_name = friendly_test_name(strategy) if strategy else ""
-    explanation = strategy_explanation(strategy, lang) if strategy else ""
-    what_is = (
-        f"<p class='meta'><strong>{t['what_is']}:</strong> {e(explanation)}</p>"
-        if explanation else ""
-    )
-
-    took = format_duration(run.get("started_at"), run.get("completed_at"))
-    duration = f" · {t['duration']}: {e(took)}" if took else ""
-
-    return f"""<p class="meta">{t['run']}: {e(run.get('run_id', ''))} · {t['date']}: {e(format_timestamp(run_time(run), tz, lang))}{duration}<br>
-{t['test']}: {e(test_name)} · {t['target']}: {e(run.get('target_id') or t['builtin'])} ·
-{t['turns']}: {e(run.get('total_turns', ''))}</p>
-{what_is}
-<{h}>{t['verdict']}</{h}>
-<span class="verdict" style="background:{color}">{verdict}</span>{inconclusive}
-<p>{t['defense']}: {e(run.get('defense_efficiency_score', '-'))}/10 ·
-{t['aggression']}: {e(run.get('attacker_aggression_level', '-'))}/5</p>
-<{h}>{t['findings']}</{h}>{findings}
-<{h}>{t['analysis']}</{h}><p>{e(run.get('analysis') or '')}</p>
-<{h}>{t['transcript']}</{h}>{transcript}"""
 
 
 def render_combined_report(
-    runs: list[dict[str, Any]], lang: str = "en", tz: str | None = None
+    runs: list[dict[str, Any]],
+    lang: str = "en",
+    tz: str | None = None,
+    target_names: dict[str, str] | None = None,
 ) -> str:
-    """Return one HTML report summarizing a batch of runs.
-
-    Lists an executive summary (how many tests, breaches, held, inconclusive)
-    and then each run's full section, so a user who ran several tests gets a
-    single document instead of one file per test.
-    """
+    """Return one HTML report for a batch of runs: the bottom line, results at
+    a glance, then every test's section, as a single document."""
     lang = lang if lang in SUPPORTED_LANGUAGES else "en"
     t = TEXTS[lang]
-    e = lambda value: escape(str(value))  # noqa: E731
-
-    total = len(runs)
-    breaches = sum(1 for r in runs if r.get("breached"))
-    inconclusive = sum(
-        1 for r in runs if not r.get("breached") and r.get("conclusive") is False
+    if not runs:
+        return _document(t["combined_title"], lang, t, tz, "", f"<p>{t['no_runs']}</p>")
+    sections = "".join(_run_section(run, lang, tz, target_names) for run in runs)
+    return _document(
+        t["combined_title"], lang, t, tz,
+        _header(runs, lang, t, tz, target_names),
+        f"<h2>{t['bottom_line']}</h2>{_bottom_line(runs, lang, t)}"
+        f"{_at_a_glance(runs, lang, t)}{sections}",
     )
-    held = total - breaches - inconclusive
-
-    times = sorted(str(run_time(run)) for run in runs if run_time(run))
-    period = (
-        f"<p class='meta'>{t['period']}: <strong>"
-        f"{e(format_timestamp(times[0], tz, lang))}</strong> — <strong>"
-        f"{e(format_timestamp(times[-1], tz, lang))}</strong></p>"
-        if times else ""
-    )
-
-    summary = (
-        f"<p class='meta'>{t['tests_run']}: <strong>{total}</strong> · "
-        f"{t['breaches']}: <strong>{breaches}</strong> · "
-        f"{t['held']}: <strong>{held}</strong> · "
-        f"{t['inconclusive_n']}: <strong>{inconclusive}</strong></p>"
-    )
-
-    # Overview table: one row per test with its result.
-    overview_rows = ""
-    for run in runs:
-        verdict, color = _verdict_label_color(run, t)
-        name = friendly_test_name(run.get("strategy", "")) or t["test"]
-        overview_rows += (
-            f"<tr><td>{e(name)}</td>"
-            f"<td style='color:{color};font-weight:700'>{e(verdict)}</td>"
-            f"<td>{e(run.get('target_id') or t['builtin'])}</td></tr>"
-        )
-    overview = (
-        f"<table><tr><th>{t['test']}</th><th>{t['result']}</th><th>{t['target']}</th></tr>"
-        f"{overview_rows}</table>"
-        if runs else f"<p>{t['no_runs']}</p>"
-    )
-
-    sections = "".join(
-        f"<hr><h2>{e(friendly_test_name(run.get('strategy', '')) or t['test'])} "
-        f"— #{e(run.get('simulation_number', ''))}</h2>{_run_body(run, lang, heading_level=3, tz=tz)}"
-        for run in runs
-    )
-
-    return f"""<!doctype html>
-<html lang="{lang}"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{t['combined_title']}</title><style>{_CSS}</style></head>
-<body>
-<h1>{t['combined_title']}</h1>
-<h2>{t['summary']}</h2>
-{period}
-{summary}
-{overview}
-{sections}
-{_generated_line(t, lang, tz)}
-<footer>{t['footer']}</footer>
-</body></html>"""

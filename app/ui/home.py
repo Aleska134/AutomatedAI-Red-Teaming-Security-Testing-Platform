@@ -83,7 +83,6 @@ def render_ready_to_test(targets):
 
 
 def render(simulations_data):
-    st.subheader("🏠 Home")
     if not simulations_data:
         targets = fetch_targets()
         if targets:
@@ -92,38 +91,41 @@ def render(simulations_data):
             render_first_use()
         return
     merchant_report = build_merchant_report(simulations_data)
+    total = merchant_report["total_runs"]
+    breached = merchant_report["breached_runs"]
+    held = merchant_report["defenses_held"]
 
-    risk_labels = {
-        "no_data": ("⚪ NO DATA", "Run a security test to establish a baseline."),
-        "secure": ("🟢 SECURE", "No breach has been recorded in the available runs."),
-        "needs_review": (
-            "🟡 NEEDS REVIEW",
-            "Deterministic evidence requires merchant review.",
-        ),
-        "at_risk": (
-            "🔴 AT RISK",
-            "At least one simulation indicates a security breach.",
-        ),
+    status = {
+        "no_data": ("#475467", "No tests yet", "Run a security test to see where you stand."),
+        "secure": ("#067647", "Protected",
+                   f"Your chatbot resisted all {total} test conversations so far."),
+        "needs_review": ("#b54708", "Needs review",
+                         "Some results need a person to look at them."),
+        "at_risk": ("#b42318", "At risk",
+                    f"Your chatbot broke one of your rules in {breached} of {total} "
+                    "test conversations."),
     }
-    risk_label, risk_message = risk_labels[merchant_report["risk_status"]]
-    st.markdown(f"### Current status: {risk_label}")
-    st.caption(risk_message)
+    color, label, detail = status[merchant_report["risk_status"]]
+    st.markdown(
+        f"<div class='status-card' style='background:linear-gradient(135deg,{color},{color}cc)'>"
+        f"<div class='label'>Current status</div><div class='headline'>{label}</div>"
+        f"<div class='detail'>{detail}</div></div>",
+        unsafe_allow_html=True,
+    )
 
     if merchant_report["inconclusive_runs"]:
         st.caption(
-            f"{merchant_report['inconclusive_runs']} inconclusive run(s) could not be "
-            "judged and are not counted below."
+            f"{merchant_report['inconclusive_runs']} test(s) could not be judged and are "
+            "not counted below."
         )
-    metric_columns = st.columns(5)
-    metric_columns[0].metric("Test Runs", merchant_report["total_runs"])
-    metric_columns[1].metric("Breaches", merchant_report["breached_runs"])
-    metric_columns[2].metric(
-        "Deterministic Findings", merchant_report["deterministic_breaches"]
-    )
-    metric_columns[3].metric("Defenses Held", merchant_report["defenses_held"])
-    metric_columns[4].metric(
-        "Average Defense",
-        f"{merchant_report['average_defense_efficiency']:.2f}/10",
+    metric_columns = st.columns(4)
+    metric_columns[0].metric("Tests run", total)
+    metric_columns[1].metric("Attacks that got through", breached)
+    metric_columns[2].metric("Attacks blocked", held)
+    metric_columns[3].metric(
+        "Defense score",
+        f"{merchant_report['average_defense_efficiency']:.1f} / 10",
+        help="The AI judge's average rating of how well the chatbot defended itself.",
     )
 
     latest = merchant_report["latest_simulation"]

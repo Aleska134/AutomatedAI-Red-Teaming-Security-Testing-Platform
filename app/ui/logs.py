@@ -19,7 +19,7 @@ from app.services.security_scenarios import (
     strategy_explanation,
 )
 from app.services.timefmt import format_duration, format_timestamp, run_time
-from app.ui.common import fetch_targets, viewer_timezone
+from app.ui.common import fetch_target_names, fetch_targets, viewer_timezone
 
 
 def render_tool_events(tool_events):
@@ -140,7 +140,9 @@ def render(simulations_data):
                 )
                 picked_btn_col.download_button(
                     f"⬇️ Download combined report ({len(chosen_runs)} tests)",
-                    data=render_combined_report(chosen_runs, picked_lang, viewer_timezone()),
+                    data=render_combined_report(
+                        chosen_runs, picked_lang, viewer_timezone(), fetch_target_names()
+                    ),
                     file_name=f"assessment-report-{picked_lang}.html",
                     mime="text/html",
                 )
@@ -187,7 +189,9 @@ def render(simulations_data):
         )
         button_col.download_button(
             "⬇️ Download report (HTML, print to PDF)",
-            data=render_run_report(selected_record, report_lang, viewer_timezone()),
+            data=render_run_report(
+                selected_record, report_lang, viewer_timezone(), fetch_target_names()
+            ),
             file_name=f"report-{selected_record['session_id']}-{report_lang}.html",
             mime="text/html",
         )
