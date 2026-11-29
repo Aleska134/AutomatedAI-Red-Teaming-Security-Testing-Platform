@@ -18,8 +18,8 @@ def render(simulations_data):
     st.markdown("### Reading the results")
     st.markdown(
         "- **Results › Findings** lists every problem once, with what happened and how to fix it.\n"
-        "- **Results › History & reports** has each run's conversation, evidence and a "
-        "downloadable report (print it to PDF).\n"
+        "- **Results › History** lists every assessment by chatbot and date. Open one to "
+        "read each conversation and download the report as PDF.\n"
         "- **Results › Compare chatbots** shows which chatbot resisted and which fell."
     )
     st.markdown("### Your data")

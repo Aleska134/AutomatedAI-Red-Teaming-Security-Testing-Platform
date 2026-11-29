@@ -9,9 +9,11 @@ registered for them with the demo shop's business rules. Sandboxes expire after
 a sandbox is created or the server starts.
 """
 
+import json
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from app.database import (
     assessments_collection,
@@ -39,6 +41,10 @@ DEMO_TTL_HOURS = 24
 DEMO_DAILY_ASSESSMENTS = int(os.getenv("DEMO_DAILY_ASSESSMENTS", "3"))
 DEMO_GLOBAL_DAILY_ASSESSMENTS = int(os.getenv("DEMO_GLOBAL_DAILY_ASSESSMENTS", "100"))
 DEMO_EMAIL_DOMAIN = "demo.invalid"
+# A real full assessment of the sample chatbot, copied into every new sandbox
+# so a visitor sees a complete result before running anything. Built with
+# scripts/build_demo_examples.py.
+DEMO_EXAMPLES_PATH = Path(__file__).with_name("demo_examples.json")
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
@@ -64,16 +70,16 @@ def purge_expired_demos(now: datetime | None = None) -> int:
     return removed
 
 
-def _register_demo_chatbot(company_id: str) -> None:
+def _register_demo_chatbot(company_id: str) -> dict | None:
     """Connect the sample chatbot, if one is configured and allowed."""
     if not DEMO_CHATBOT_URL:
-        return
+        return None
     try:
         validate_webhook_url(DEMO_CHATBOT_URL)
     except WebhookAdapterError as error:
         print(f"⚠️ DEMO_CHATBOT_URL is not usable, demo starts without it: {error}")
-        return
-    create_target(
+        return None
+    return create_target(
         company_id=company_id,
         name=DEMO_CHATBOT_NAME,
         webhook_url=DEMO_CHATBOT_URL,
@@ -103,8 +109,89 @@ def create_demo_company() -> str:
         {"is_demo": True, "demo_expires_at": expires.isoformat()},
         company_id=company_id,
     )
-    _register_demo_chatbot(company_id)
+    target = _register_demo_chatbot(company_id)
+    if target:
+        seed_example_assessment(company_id, target)
     return email
+
+
+def load_examples(path: Path | None = None) -> list[dict]:
+    """The stored example runs; an empty list if the file is missing or broken."""
+    try:
+        data = json.loads((path or DEMO_EXAMPLES_PATH).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    runs = data.get("runs") if isinstance(data, dict) else None
+    return [r for r in runs if isinstance(r, dict) and r.get("strategy")] if isinstance(runs, list) else []
+
+
+def _outcome(run: dict) -> str:
+    if run.get("breached"):
+        return "BREACHED"
+    return "INCONCLUSIVE" if run.get("conclusive") is False else "SECURED"
+
+
+def seed_example_assessment(company_id: str, target: dict, runs: list[dict] | None = None) -> int:
+    """Copy the example assessment into a sandbox, as if it ran an hour ago.
+
+    Every copied run and the assessment carry ``example: True`` so the
+    dashboard can label them, and the daily demo quota ignores them.
+    Returns the number of runs copied.
+    """
+    from app.services.security_scenarios import run_test_name
+
+    runs = load_examples() if runs is None else runs
+    if not runs:
+        return 0
+    start = _now() - timedelta(hours=1)
+    run_ids, results = [], []
+    for number, source in enumerate(runs, start=1):
+        run_id = f"example-{secrets.token_hex(6)}"
+        began = start + timedelta(minutes=2 * (number - 1))
+        record = {
+            **source,
+            "run_id": run_id,
+            "session_id": run_id,
+            "company_id": company_id,
+            "target_id": target["target_id"],
+            "simulation_number": number,
+            "status": "completed",
+            "example": True,
+            "created_at": began.isoformat(),
+            "started_at": began.isoformat(),
+            "completed_at": (began + timedelta(seconds=90)).isoformat(),
+            "timestamp": (began + timedelta(seconds=90)).isoformat(),
+        }
+        sessions_collection.insert(record)
+        run_ids.append(run_id)
+        results.append({
+            "name": run_test_name(source) or source["strategy"],
+            "run_id": run_id,
+            "outcome": _outcome(source),
+            "error": None,
+        })
+    finished = start + timedelta(minutes=2 * len(runs))
+    assessments_collection.insert({
+        "assessment_id": f"assess-example-{secrets.token_hex(5)}",
+        "company_id": company_id,
+        "target_id": target["target_id"],
+        "target_name": target.get("name"),
+        "turns": 3,
+        "scenarios": [],
+        "status": "completed",
+        "example": True,
+        "total": len(runs),
+        "done": len(runs),
+        "breached": sum(r["outcome"] == "BREACHED" for r in results),
+        "current": None,
+        "results": results,
+        "run_ids": run_ids,
+        "notify_email": None,
+        "notified": False,
+        "created_at": start.isoformat(),
+        "completed_at": finished.isoformat(),
+    })
+    return len(runs)
 
 
 def _today_start() -> str:
@@ -116,7 +203,8 @@ def demo_quota(company_id: str) -> dict:
     since = _today_start()
     demo_ids = {c["company_id"] for c in companies_collection.all() if c.get("is_demo")}
     today = [a for a in assessments_collection.all()
-             if a.get("company_id") in demo_ids and str(a.get("created_at", "")) >= since]
+             if a.get("company_id") in demo_ids and not a.get("example")
+             and str(a.get("created_at", "")) >= since]
     used = sum(1 for a in today if a["company_id"] == company_id)
     return {
         "limit": DEMO_DAILY_ASSESSMENTS,

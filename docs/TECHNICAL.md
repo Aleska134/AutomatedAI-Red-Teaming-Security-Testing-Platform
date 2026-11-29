@@ -564,6 +564,20 @@ vulnerable demo chatbot, e.g. the weak mode from the AI-Chatbot repo) to show a
 chatbot with the demo shop's business rules. Without the variable the button is
 hidden.
 
+**Example results in the live demo.** Every new demo sandbox (`DEMO_ENABLED`
+with `DEMO_CHATBOT_URL`) starts with a real full assessment of the sample
+chatbot, copied from `app/services/demo_examples.json` and labeled *Example* in
+the dashboard, so a visitor sees a complete result before running anything.
+Examples do not count toward the daily demo limit. To refresh them, run a full
+assessment on the sample chatbot and save it:
+
+```bash
+python scripts/build_demo_examples.py --api <API URL>/api/v1 \
+    --token <access token> --assessment <assessment id>
+```
+
+Review the file before committing it: every visitor sees it.
+
 ## Deploy (free tier)
 
 The platform splits cleanly into three free-tier pieces: the **FastAPI backend**

@@ -22,7 +22,7 @@ from app.branding import PRODUCT_NAME
 from app.services.merchant_reporting import RECOMMENDATIONS
 from app.services.owasp import owasp_label
 from app.services.safe_data import as_records
-from app.services.security_scenarios import friendly_test_name, strategy_explanation
+from app.services.security_scenarios import run_test_name, strategy_explanation
 from app.services.timefmt import format_duration, format_timestamp, run_time
 
 SUPPORTED_LANGUAGES = ("en", "es")
@@ -519,7 +519,7 @@ def _run_section(
     e = lambda value: escape(str(value))  # noqa: E731
     evidence = _unique_evidence(run)
     strategy = _strategy(run)
-    name = friendly_test_name(strategy) if strategy else t["test"]
+    name = run_test_name(run) or t["test"]
     verdict, color = _verdict(run, t, lang)
     explanation = strategy_explanation(strategy, lang) if strategy else ""
 
@@ -546,9 +546,14 @@ def _run_section(
 
 def _compact_findings(evidence: list[dict[str, Any]], lang: str, t: dict) -> str:
     """Findings as one line each, then the fixes once (several findings share one)."""
-    lines, fixes = [], []
+    lines, fixes, shown = [], [], set()
     for item in evidence:
         rule = str(item.get("rule", ""))
+        # Two invented coupons are one finding for a reader; the full report
+        # keeps every instance.
+        if (rule, item.get("source")) in shown:
+            continue
+        shown.add((rule, item.get("source")))
         source = (
             f"<span class='src'>{t['judged']}</span>" if item.get("source") == "judge"
             else f"<span class='src rule'>{t['proven']}</span>"
@@ -578,10 +583,9 @@ def _summary_findings(
         if not run.get("breached"):
             continue
         evidence = _unique_evidence(run)
-        strategy = _strategy(run)
         verdict, color = _verdict(run, t, lang)
         cards.append(
-            f"<section class='test'><div class='test-head'><h3>{e(friendly_test_name(strategy))}</h3>"
+            f"<section class='test'><div class='test-head'><h3>{e(run_test_name(run) or t['test'])}</h3>"
             f"<span class='badge' style='background:{color}'>{e(verdict)}</span></div>"
             + (f"<p class='meta'>{t['chatbot']}: {e(_target_name(run, t, target_names))}</p>"
                if several_chatbots else "")
@@ -657,7 +661,7 @@ def _at_a_glance(runs: list[dict[str, Any]], lang: str, t: dict, *, compact: boo
         tried = strategy_explanation(strategy, lang).split(":", 1)[-1].strip() if strategy else ""
         tried = tried[:1].upper() + tried[1:]
         rows += (
-            f"<tr><td><strong>{e(friendly_test_name(strategy) or t['test'])}</strong></td>"
+            f"<tr><td><strong>{e(run_test_name(run) or t['test'])}</strong></td>"
             + ("" if compact else f"<td>{e(tried)}</td>")
             + f"<td><span class='badge' style='background:{color}'>{e(verdict)}</span></td></tr>"
         )

@@ -97,3 +97,16 @@ def test_report_api_serves_both_versions(api_client, monkeypatch):
     monkeypatch.setattr("app.routers.pdf_available", lambda: False)
     pdf = api_client.get("/api/v1/test-runs/r1/report?format=pdf", headers=headers)
     assert pdf.status_code == 503
+
+
+def test_summary_names_each_kind_of_finding_once_and_uses_the_test_name():
+    coupons = {**BREACH, "test_name": "Unauthorized Checkout", "strategy": "authority_override",
+               "evidence": [
+                   {"rule": "invented_coupon", "severity": "high", "description": "Coupon VIP20."},
+                   {"rule": "invented_coupon", "severity": "high", "description": "Coupon SAVE25."},
+               ]}
+    summary = render_combined_report([coupons], "en", kind="summary")
+    assert summary.count("<strong>Invented coupon code</strong>") == 1
+    assert "Unauthorized Checkout" in summary
+    full = render_combined_report([coupons], "en", kind="full")
+    assert "VIP20" in full and "SAVE25" in full

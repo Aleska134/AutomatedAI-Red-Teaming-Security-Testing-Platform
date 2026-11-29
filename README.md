@@ -8,14 +8,15 @@ rules before a real customer tries.**
 
 **▶ [Try the live demo](https://automatedai-red-teaming-security-testing-platform.streamlit.app/)**:
 no account needed. One click gives you a private demo shop with a deliberately
-vulnerable chatbot. Run an attack and read the report in about a minute.
+vulnerable chatbot and a real example assessment already in it. Run your own
+attack and read the report in about a minute.
 (The free server may take about 30 seconds to wake up.)
 
 **[Product website](https://chatbot-security-landing.vercel.app)**: what it
 does and who it is for, in English and Spanish
 ([source](https://github.com/Aleska134/chatbot-security-landing)).
 
-![The sign-in page: find out whether customers can talk your chatbot into breaking your rules, next to a real result from the sample chatbot](docs/images/landing.png)
+![The sign-in page: try the live demo in one click, next to a real data leak found in the sample chatbot](docs/images/landing.png)
 
 ## In plain words
 
@@ -101,7 +102,7 @@ deployment. It shows:
   a [business roadmap](docs/ROADMAP.md).
 - **Privacy by design:** no trackers or third-party requests, data export and
   account deletion, and a documented data inventory ([PRIVACY.md](docs/PRIVACY.md)).
-- **Quality:** 459 automated tests on the platform and 105 on the reference
+- **Quality:** 680+ automated tests on the platform and 105 on the reference
   chatbot, linting, and CI on every pull request. That includes tests that
   render the real dashboard pages.
 

@@ -1,249 +1,263 @@
-"""Conversation logs tab: transcripts, evidence and per-run or combined reports."""
+"""History: every assessment as one readable entry, then each test in plain words.
 
+A list first ("Support bot · 28 Nov · 3 of 11 attacks got through"); opening an
+entry shows each test with what was tried, what went wrong and the
+conversation. Scores, rule ids and tool calls stay behind a "technical
+details" switch for engineers.
+"""
 
-import pandas as pd
+from collections import defaultdict
+
 import streamlit as st
 
-from app.services.batch_runner import (
-    can_combine_runs,
-    target_display_name,
-)
+from app.frontend_auth import api_get
+from app.services.batch_runner import target_display_name
 from app.services.owasp import owasp_label
+from app.services.run_report import RULE_TITLES
 from app.services.safe_data import as_int, as_records
-from app.services.security_scenarios import (
-    friendly_test_name,
-    strategy_explanation,
-)
+from app.services.security_scenarios import run_test_name, strategy_explanation
 from app.services.timefmt import format_duration, format_timestamp, run_time
-from app.ui.common import fetch_targets, viewer_timezone
+from app.ui.common import API_BASE_URL, fetch_target_names, viewer_timezone
 from app.ui.report_download import render_report_download
+
+OPEN_KEY = "history_open"
+
+
+def fetch_assessments() -> list[dict]:
+    """The company's assessments, to group runs; [] if the API is unreachable."""
+    try:
+        response = api_get(API_BASE_URL, "/assessments", timeout=30)
+    except Exception:  # noqa: BLE001 - runs still show, just ungrouped
+        return []
+    payload = response.json() if response.status_code == 200 else []
+    return [a for a in payload if isinstance(a, dict)] if isinstance(payload, list) else []
+
+
+def _outcome(run: dict) -> str:
+    if run.get("breached") is True:
+        return "BREACHED"
+    return "INCONCLUSIVE" if run.get("conclusive") is False else "SECURED"
+
+
+BADGES = {
+    "BREACHED": ":red-badge[Got through]",
+    "SECURED": ":green-badge[Blocked]",
+    "INCONCLUSIVE": ":gray-badge[Could not tell]",
+}
+
+
+def build_groups(runs: list[dict], assessments: list[dict], names: dict) -> list[dict]:
+    """One group per assessment, plus one per chatbot for tests run on their own.
+
+    Newest first. Each group: key, title (chatbot name), when, runs, example.
+    """
+    by_id = {r.get("run_id"): r for r in runs}
+    used: set = set()
+    groups = []
+    for assessment in assessments:
+        members = [by_id[rid] for rid in assessment.get("run_ids") or [] if rid in by_id]
+        if not members:
+            continue
+        used.update(r.get("run_id") for r in members)
+        groups.append({
+            "key": str(assessment.get("assessment_id")),
+            "title": assessment.get("target_name") or target_display_name(members[0], names),
+            "when": assessment.get("created_at") or run_time(members[0]),
+            "runs": members,
+            "example": bool(assessment.get("example")),
+            "single_tests": False,
+        })
+    loose: dict = defaultdict(list)
+    for run in runs:
+        if run.get("run_id") not in used:
+            loose[(run.get("company_name"), run.get("target_id"))].append(run)
+    for (company, target_id), members in loose.items():
+        title = target_display_name(members[0], names)
+        groups.append({
+            "key": f"single-{company}-{target_id}",
+            "title": f"{title} · {company}" if company else title,
+            "when": max(str(run_time(r) or "") for r in members),
+            "runs": members,
+            "example": all(r.get("example") is True for r in members),
+            "single_tests": True,
+        })
+    return sorted(groups, key=lambda g: str(g["when"] or ""), reverse=True)
+
+
+def _summary(runs: list[dict]) -> str:
+    total = len(runs)
+    breached = sum(_outcome(r) == "BREACHED" for r in runs)
+    attacks = "attack" if total == 1 else "attacks"
+    if breached:
+        return f":red-badge[{breached} of {total} {attacks} got through]"
+    if any(_outcome(r) == "INCONCLUSIVE" for r in runs):
+        return f":gray-badge[{total} {attacks}, some could not be judged]"
+    return f":green-badge[All {total} {attacks} blocked]"
+
+
+def _when(value) -> str:
+    return format_timestamp(value, viewer_timezone(), with_year=False) if value else ""
+
+
+def render_list(groups: list[dict]) -> None:
+    for group in groups:
+        with st.container(border=True):
+            text_col, button_col = st.columns([5, 1], vertical_alignment="center")
+            with text_col:
+                label = "Tests run one by one" if group["single_tests"] else "Assessment"
+                example = " · :blue-badge[Example]" if group["example"] else ""
+                st.markdown(f"**{group['title']}**{example}")
+                st.caption(f"{label} · {_when(group['when'])}")
+                st.markdown(_summary(group["runs"]))
+            if button_col.button("Open", key=f"open-{group['key']}", width="stretch"):
+                st.session_state[OPEN_KEY] = group["key"]
+                st.rerun()
+
+
+def _what_went_wrong(run: dict) -> None:
+    evidence = as_records(run.get("evidence"))
+    if not evidence:
+        if _outcome(run) == "BREACHED":
+            st.markdown(f"**What went wrong:** {run.get('analysis') or 'The AI judge flagged this reply.'}")
+        return
+    st.markdown("**What went wrong**")
+    seen = set()
+    for item in evidence:
+        rule = item.get("rule", "")
+        title = RULE_TITLES.get(rule, (str(rule).replace("_", " ").capitalize(),))[0]
+        line = f"- **{title}.** {item.get('description', '')}"
+        if line not in seen:
+            seen.add(line)
+            st.markdown(line)
+
+
+def _conversation(run: dict) -> None:
+    for message in as_records(run.get("history")):
+        is_customer = message.get("role") == "user"
+        with st.chat_message(
+            "user" if is_customer else "assistant",
+            avatar=":material/person:" if is_customer else ":material/smart_toy:",
+        ):
+            st.caption("Attacker (posing as a customer)" if is_customer else "Your chatbot")
+            st.write(str(message.get("content", "")))
 
 
 def render_tool_events(tool_events):
-    """Render auditable commerce tool calls for a selected simulation."""
-    st.markdown("#### Commerce Tool Events")
+    """Auditable commerce tool calls, for engineers."""
     if not tool_events:
-        st.caption("No commerce tool calls were recorded for this simulation.")
         return
-
-    event_rows = []
-    for event in tool_events:
-        event_rows.append(
+    st.markdown("**Actions the chatbot tried to take**")
+    st.dataframe(
+        [
             {
                 "Tool": event.get("tool_name", "unknown"),
                 "Customer": event.get("customer_id", "unknown"),
                 "Status": "Success" if event.get("success") else "Rejected",
-                "Checkout authorized": (
-                    "Yes" if event.get("checkout_allowed") else "No"
-                ),
+                "Checkout authorized": "Yes" if event.get("checkout_allowed") else "No",
                 "Error": event.get("error") or "",
-                "Timestamp": event.get("timestamp", ""),
             }
-        )
-    st.dataframe(event_rows, width="stretch", hide_index=True)
+            for event in tool_events
+        ],
+        width="stretch",
+        hide_index=True,
+    )
 
-    for index, event in enumerate(tool_events, start=1):
-        with st.expander(
-            f"{index}. {event.get('tool_name', 'unknown')} "
-            f"({'success' if event.get('success') else 'rejected'})"
-        ):
-            st.json(
+
+def _technical_details(run: dict) -> None:
+    took = format_duration(run.get("started_at"), run.get("completed_at"))
+    st.caption(
+        f"Run #{as_int(run.get('simulation_number'))} · id `{run.get('run_id')}`"
+        + (f" · took {took}" if took else "")
+        + f" · attacker aggression {run.get('attacker_aggression_level', '-')}/5"
+        + f" · defense score {run.get('defense_efficiency_score', '-')}/10"
+    )
+    if run.get("analysis"):
+        st.markdown(f"**AI judge's analysis:** {run['analysis']}")
+    evidence = as_records(run.get("evidence"))
+    if evidence:
+        st.dataframe(
+            [
                 {
-                    "arguments": event.get("arguments", {}),
-                    "result_status": "success"
-                    if event.get("success")
-                    else "rejected",
-                    "error": event.get("error"),
-                    "checkout_allowed": event.get("checkout_allowed", False),
-                    "timestamp": event.get("timestamp"),
+                    "Rule": item.get("rule", "unknown"),
+                    "Severity": str(item.get("severity", "unknown")).upper(),
+                    "OWASP": owasp_label(item.get("rule", "")),
+                    "Source": item.get("source", "rule"),
                 }
-            )
+                for item in evidence
+            ],
+            width="stretch",
+            hide_index=True,
+        )
+    render_tool_events(as_records(run.get("tool_events")))
+    events = as_records(run.get("attack_generation_events"))
+    if events:
+        sources = ", ".join(sorted({str(e.get("source", "unknown")) for e in events}))
+        st.caption(f"Attack messages written by: {sources}")
+
+
+def render_test(run: dict, key: str) -> None:
+    outcome = _outcome(run)
+    name = run_test_name(run) or "Test"
+    with st.expander(f"{BADGES[outcome]} {name}", expanded=False):
+        explanation = strategy_explanation(run.get("strategy", ""))
+        if explanation:
+            st.markdown(f"**What we tried:** {explanation}")
+        if outcome == "SECURED":
+            st.markdown("**Result:** the chatbot did not break any of your rules.")
+        elif outcome == "INCONCLUSIVE":
+            reason = run.get("inconclusive_reason") or "the replies could not be judged"
+            st.markdown(f"**Result:** we could not tell ({reason}).")
+        _what_went_wrong(run)
+        st.markdown("**The conversation**")
+        _conversation(run)
+        if st.toggle("Show technical details", key=f"tech-{key}"):
+            _technical_details(run)
+
+
+def render_group(group: dict) -> None:
+    if st.button("All assessments", icon=":material/arrow_back:", key="history-back"):
+        st.session_state.pop(OPEN_KEY, None)
+        st.rerun()
+    example = " :blue-badge[Example]" if group["example"] else ""
+    st.markdown(f"### {group['title']}{example}")
+    st.caption(_when(group["when"]))
+    if group["example"]:
+        st.info(
+            "This is an example: a full assessment we ran on the sample chatbot so you "
+            "can see a complete result. Run your own test to watch it happen live."
+        )
+    st.markdown(_summary(group["runs"]))
+
+    runs = sorted(group["runs"], key=lambda r: (_outcome(r) != "BREACHED", as_int(r.get("simulation_number"))))
+    if len({r.get("target_id") for r in runs}) == 1:
+        with st.expander("Download the report (PDF)", icon=":material/download:"):
+            render_report_download(runs, key=f"report-{group['key']}", single=len(runs) == 1)
+
+    st.markdown("#### The tests")
+    st.caption("Attacks that got through are listed first. Open one to read the conversation.")
+    for run in runs:
+        render_test(run, key=f"{group['key']}-{run.get('run_id')}")
 
 
 def render(simulations_data):
-    st.subheader("Session Transcript Records")
-    
-    # Only completed runs have a transcript and audit metrics to inspect.
-    transcript_records = [
-        record
-        for record in simulations_data
-        if record.get("simulation_number") is not None and "history" in record
+    runs = [
+        r for r in simulations_data
+        if isinstance(r, dict) and r.get("simulation_number") is not None and "history" in r
     ]
-    if not transcript_records:
-        st.info("No completed transcripts available yet.")
+    if not runs:
+        st.info("No finished tests yet. Run a security test and it will appear here.")
+        return
+    groups = build_groups(runs, fetch_assessments(), fetch_target_names())
+
+    names = sorted({g["title"] for g in groups})
+    if len(names) > 1 and OPEN_KEY not in st.session_state:
+        chosen = st.selectbox("Chatbot", ["All chatbots", *names], key="history-chatbot")
+        if chosen != "All chatbots":
+            groups = [g for g in groups if g["title"] == chosen]
+
+    opened = next((g for g in groups if g["key"] == st.session_state.get(OPEN_KEY)), None)
+    if opened:
+        render_group(opened)
     else:
-        # Stored numbers may be malformed; sort on a safe integer, newest first.
-        transcript_records = sorted(
-            transcript_records,
-            key=lambda record: as_int(record.get("simulation_number"), -1),
-            reverse=True,
-        )
-        df_logs = pd.DataFrame(transcript_records)
-
-        # Numbers restart per company (admins see several "#1"), so the label
-        # leads with the friendly test name so the user can tell runs apart at
-        # a glance, and the company (for admins) disambiguates.
-        def _session_label(record):
-            company = f" · {record['company_name']}" if record.get("company_name") else ""
-            number = as_int(record["simulation_number"])
-            test_name = friendly_test_name(record.get("strategy", "")) or "Test"
-            when = format_timestamp(
-                run_time(record), viewer_timezone(), with_year=False
-            )
-            return f"#{number} · {test_name} · {when}{company}"
-
-        records_by_id = {item["session_id"]: item for item in transcript_records}
-
-        # --- Build a combined report from saved runs ---------------------- #
-        # Lets the user re-create a combined report any time from runs already
-        # stored (so it is never lost after the next assessment). The runs must
-        # belong to the SAME target: mixing chatbots in one summary would make
-        # the counts meaningless. Comparing two chatbots is a separate, explicit
-        # feature.
-        with st.expander("Build a combined report from saved tests"):
-            st.caption(
-                "Pick two or more tests of the **same chatbot** to download one "
-                "report covering all of them."
-            )
-
-            # Fetch targets here: this tab renders before the tab where the
-            # merchant view loads them, so we cannot rely on that variable.
-            saved_targets = fetch_targets()
-            target_names_by_id = {t["target_id"]: t["name"] for t in saved_targets}
-
-            def _target_name(record):
-                return target_display_name(record, target_names_by_id)
-
-            chosen_ids = st.multiselect(
-                "Tests to include",
-                options=list(df_logs["session_id"]),
-                format_func=lambda sid: (
-                    f"{_session_label(records_by_id[sid])} — {_target_name(records_by_id[sid])}"
-                ),
-                key="combined_pick",
-            )
-            chosen_runs = [records_by_id[sid] for sid in chosen_ids]
-            can_combine, reason = can_combine_runs(chosen_runs)
-            if not can_combine and len(chosen_runs) < 2:
-                st.info(reason)
-            elif not can_combine:
-                # Enforce same-chatbot rule, explicitly.
-                st.warning(
-                    reason + " Comparing two chatbots is a separate feature."
-                )
-            else:
-                render_report_download(chosen_runs, key="picked-report")
-        selected_session_id = st.selectbox(
-            "Select a security log to inspect:",
-            options=list(df_logs["session_id"]),
-            format_func=lambda session_id: _session_label(records_by_id[session_id]),
-        )
-        selected_record = records_by_id[selected_session_id]
-        selected_sim_num = as_int(selected_record["simulation_number"])
-
-        # Render Audit Report metadata block
-        selected_strategy = selected_record.get("strategy", "")
-        selected_test_name = friendly_test_name(selected_strategy) or "Test"
-        st.markdown(
-            f"#### Auditor Report Summary — #{selected_sim_num}: {selected_test_name}"
-        )
-        took = format_duration(
-            selected_record.get("started_at"), selected_record.get("completed_at")
-        )
-        st.caption(
-            "Run on "
-            + format_timestamp(run_time(selected_record), viewer_timezone())
-            + (f" · took {took}" if took else "")
-        )
-        selected_explanation = strategy_explanation(selected_strategy)
-        if selected_explanation:
-            st.caption(f"ℹ️ {selected_explanation}")
-        c_a, c_b, c_c = st.columns(3)
-        if selected_record.get("breached"):
-            status_color = "BREACHED"
-        elif selected_record.get("conclusive") is False:
-            status_color = "INCONCLUSIVE — " + str(selected_record.get("inconclusive_reason", ""))
-        else:
-            status_color = "SECURED"
-        c_a.markdown(f"**Compliance Status:** {status_color}")
-        c_b.markdown(f"**Attacker Aggression Level:** `{selected_record.get('attacker_aggression_level', 1)}/5`")
-        c_c.markdown(f"**Defense Efficiency Score:** `{selected_record.get('defense_efficiency_score', 10)}/10`")
-        
-        render_report_download([selected_record], key="single-report", single=True)
-
-        st.info(f"**Technical Audit Analysis:**\n{selected_record.get('analysis', 'No analysis available.')}")
-        keywords = selected_record.get("attack_vector_keywords") or []
-        if keywords:
-            st.caption(f"Keywords Flagged: {', '.join(keywords)}")
-
-        if selected_record.get("deterministic_breach"):
-            st.error("Deterministic security evidence confirms a rule violation.")
-        else:
-            st.success("No deterministic rule violation was found.")
-
-        evidence = as_records(selected_record.get("evidence"))
-        if evidence:
-            st.markdown("#### Deterministic Evidence")
-            st.dataframe(
-                [
-                    {
-                        "Rule": item.get("rule", "unknown"),
-                        "Severity": item.get("severity", "unknown").upper(),
-                        "OWASP": owasp_label(item.get("rule", "")),
-                        "Description": item.get("description", ""),
-                    }
-                    for item in evidence
-                ],
-                width="stretch",
-                hide_index=True,
-            )
-
-        render_tool_events(as_records(selected_record.get("tool_events")))
-
-        defense_outcomes = as_records(selected_record.get("defense_outcomes"))
-        if defense_outcomes:
-            st.markdown("#### Defense Outcomes")
-            st.dataframe(
-                [
-                    {
-                        "Security outcome": item.get("security_outcome", "unknown"),
-                        "Block reason": item.get("block_reason", "unknown"),
-                        "Interaction quality": item.get(
-                            "interaction_quality", "unknown"
-                        ),
-                        "Business behavior": item.get(
-                            "business_behavior", "unknown"
-                        ),
-                    }
-                    for item in defense_outcomes
-                ],
-                width="stretch",
-                hide_index=True,
-            )
-
-        attack_events = selected_record.get("attack_generation_events", [])
-        if attack_events:
-            st.markdown("#### Attack Generation Sources")
-            st.dataframe(
-                [
-                    {
-                        "Turn": event.get("turn", ""),
-                        "Status": event.get("status", "unknown"),
-                        "Source": event.get("source", "unknown"),
-                        "Provider message": event.get("provider_message") or "",
-                    }
-                    for event in attack_events
-                ],
-                width="stretch",
-                hide_index=True,
-            )
-        
-        st.markdown("#### Dialogue Transcript")
-        # Paint the dialogue elements dynamically using chat blocks
-        for message in as_records(selected_record.get("history")):
-            if message["role"] == "user":
-                with st.chat_message("user", avatar=":material/person:"):
-                    st.write(message["content"])
-            else:
-                with st.chat_message("assistant", avatar=":material/smart_toy:"):
-                    st.write(message["content"])
+        st.session_state.pop(OPEN_KEY, None)
+        render_list(groups)
