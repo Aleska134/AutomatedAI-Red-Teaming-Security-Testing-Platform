@@ -45,6 +45,8 @@ def fake_api(monkeypatch):
 
     for verb in ("get", "post", "patch", "delete"):
         monkeypatch.setattr(f"app.frontend_auth.requests.{verb}", _Offline())
+    # The dashboard wakes chatbots itself; never for real in page tests.
+    monkeypatch.setattr("app.ui.run_tests.wake_webhook", lambda url, **kw: {"awake": True})
 
     for module in ("app.ui.common", "app.ui.home", "app.ui.run_tests", "app.ui.logs",
                    "app.ui.results", "app.ui.my_chatbots", "app.ui.report_download",
@@ -198,3 +200,26 @@ def test_history_groups_single_tests_by_chatbot(monkeypatch):
 def test_history_survives_odd_assessments(monkeypatch):
     odd = [{"assessment_id": "a-x", "run_ids": None}, {"assessment_id": "a-y", "run_ids": ["nope"]}]
     _history(monkeypatch, odd, [RUN])
+
+
+def test_wake_starts_from_the_dashboard_then_asks_the_backend(monkeypatch):
+    from app.ui import run_tests
+
+    calls = []
+    monkeypatch.setattr(run_tests, "wake_webhook",
+                        lambda url, **kw: calls.append(("dashboard", url)) or {"awake": True})
+    monkeypatch.setattr(run_tests, "api_post", lambda base, path, **kw: calls.append(("backend", path))
+                        or _FakeResponse({"awake": True, "message": "The chatbot is active."}))
+    assert run_tests.wake_chatbot("t-1", "https://bot.example.com/chat") == (True, "The chatbot is active.")
+    assert calls == [("dashboard", "https://bot.example.com/chat"), ("backend", "/targets/t-1/wake")]
+
+
+def test_a_failing_dashboard_wake_never_blocks(monkeypatch):
+    from app.ui import run_tests
+
+    def refuse(url, **kw):
+        raise ValueError("webhook_url must resolve to a public address.")
+
+    monkeypatch.setattr(run_tests, "wake_webhook", refuse)
+    assert run_tests.wake_from_dashboard("http://127.0.0.1/chat") is False
+    assert run_tests.wake_from_dashboard(None) is False
