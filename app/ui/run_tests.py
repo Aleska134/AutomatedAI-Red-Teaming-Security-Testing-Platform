@@ -276,13 +276,9 @@ def render(simulations_data):
         width="stretch",
         hide_index=True,
     )
-    # Each scenario is one run; with an LLM provider that is one attacker call
-    # per turn plus a judge call, so warn before launching several at once.
     if len(scenarios) > 1:
         st.caption(
-            f"This will run **{len(scenarios)} tests** ({len(scenarios)} simulation "
-            f"runs). If your attacker/judge use an LLM provider, each run consumes "
-            f"API tokens — pick fewer tests or lower the turns to spend less."
+            f"This will run **{len(scenarios)} tests**, about half a minute each."
         )
     quota = _demo_quota()
     out_of_demo_runs = bool(quota) and (

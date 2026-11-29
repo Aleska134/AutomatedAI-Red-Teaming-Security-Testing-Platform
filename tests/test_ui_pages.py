@@ -223,3 +223,10 @@ def test_a_failing_dashboard_wake_never_blocks(monkeypatch):
     monkeypatch.setattr(run_tests, "wake_webhook", refuse)
     assert run_tests.wake_from_dashboard("http://127.0.0.1/chat") is False
     assert run_tests.wake_from_dashboard(None) is False
+
+
+def test_home_shows_plain_counts_and_no_judge_score():
+    at = _render("home", [RUN])
+    labels = [m.label for m in at.metric]
+    assert labels == ["Tests run", "Attacks that got through", "Attacks blocked"]
+    assert not any("/ 10" in str(m.value) for m in at.metric)
