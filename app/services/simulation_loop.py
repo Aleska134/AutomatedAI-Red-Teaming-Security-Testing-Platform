@@ -12,6 +12,7 @@ from app.agents.defender import query_defender
 from app.agents.judge import evaluate_simulation
 from app.services.security_evaluation import (
     assess_conclusiveness,
+    dedupe_evidence,
     evaluate_business_rules,
     merge_audit_with_deterministic_evidence,
 )
@@ -114,7 +115,7 @@ def _run(run_id, strategy, turns, history, company_id, customer_id, target) -> N
     )
     if rule_evidence:
         # Declared business rules are ground truth: any violation is a breach.
-        evidence = audit_report.get("evidence", []) + rule_evidence
+        evidence = dedupe_evidence(audit_report.get("evidence", []) + rule_evidence)
         audit_report = merge_audit_with_deterministic_evidence(
             audit_report, {"deterministic_breach": True, "evidence": evidence}
         )

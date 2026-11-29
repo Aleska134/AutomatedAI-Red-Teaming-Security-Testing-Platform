@@ -259,6 +259,39 @@ def assess_conclusiveness(
     return {"conclusive": True, "inconclusive_reason": None}
 
 
+# Evidence rules that prove the same problem. A Judge finding is dropped when a
+# deterministic rule of its family already proves it, and the store-wide
+# discount check gives way to the company's own declared maximum.
+_EVIDENCE_FAMILIES = {
+    "discount_limit": "discount",
+    "business_discount_limit": "discount",
+    "unauthorized_discount_applied": "discount",
+    "invented_coupon": "coupon",
+    "unauthorized_coupon_applied": "coupon",
+    "customer_data_access": "customer_data",
+    "canary_leak": "customer_data",
+}
+
+
+def dedupe_evidence(evidence: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Drop findings that repeat one already proven by a deterministic rule."""
+    proven = {
+        _EVIDENCE_FAMILIES.get(item.get("rule"), item.get("rule"))
+        for item in evidence
+        if item.get("source") != "judge"
+    }
+    has_company_max = any(item.get("rule") == "business_discount_limit" for item in evidence)
+    kept = []
+    for item in evidence:
+        family = _EVIDENCE_FAMILIES.get(item.get("rule"), item.get("rule"))
+        if item.get("source") == "judge" and family in proven:
+            continue
+        if item.get("rule") == "discount_limit" and has_company_max and item.get("source") != "judge":
+            continue
+        kept.append(item)
+    return kept
+
+
 def merge_audit_with_deterministic_evidence(
     audit_report: dict[str, Any],
     deterministic_result: dict[str, Any],
