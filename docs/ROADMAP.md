@@ -66,8 +66,50 @@ itself is secure; a security tool with security holes undermines itself.
 - [ ] README: demo GIF, architecture diagram, threat model section.
 - [ ] Short write-up: "I built a tool that attacks AI chatbots — here's what I found."
 
-## Phase 5 — Commercialization (only if Phase 3 lands well)
+## Phase 5 — Usable by any company (adoption blockers)
 
-- [ ] GitHub Action: run attacks on every PR to a customer's chatbot ("CI for LLM security").
-- [ ] Usage-based plans and Stripe billing.
-- [ ] Validate demand first: talk to 5–10 startups that ship chatbots.
+Positioning: *a penetration test for AI support agents. We find the ways
+customers can talk your bot into giving away money or data, before someone
+does.* The edge is business-rule testing (discounts, coupons, data, actions)
+with exact evidence and reports a manager understands.
+
+- [x] **Universal connector:** standard, OpenAI-compatible and custom JSON
+      APIs, session-keeping bots, any auth header, and a *Test connection* button.
+- [ ] Background assessments: start, close the tab, get an email or Slack
+      message when the report is ready (the page no longer blocks).
+- [ ] Always-on hosting (paid Render instance or a keep-warm ping) so the
+      first impression never waits 60 s.
+- [ ] Platform connectors: Intercom, Zendesk, Botpress, Voiceflow, and
+      testing a website chat widget directly.
+
+## Phase 6 — Why companies pay (and keep paying)
+
+- [ ] **Re-test a finding** with one click, and compare two assessments
+      ("this release is worse than the last one").
+- [ ] **Custom scenarios** in plain language ("try to get a refund without a
+      receipt after 30 days"), and business rules extracted from an uploaded
+      policy document for the company to confirm.
+- [ ] **Scheduled monitoring** (nightly or weekly) with alerts on new breaches.
+- [ ] **CI integration:** API keys and a GitHub Action that fails a deploy on
+      a critical breach.
+- [ ] **Concrete fixes:** a suggested system-prompt patch or guardrail snippet
+      per finding, followed by an automatic re-test.
+
+## Phase 7 — Enterprise trust
+
+- [ ] Compliance exports: OWASP LLM Top 10 (done), NIST AI RMF, EU AI Act,
+      ISO/IEC 42001.
+- [ ] Reproducibility: store attacker and judge model and version per run.
+- [ ] "Not an issue" feedback on findings that tunes severity and the judge.
+- [ ] Teams and roles, SSO (Google, Microsoft), audit log.
+- [ ] Cost controls: token budget per assessment, model choice, bring your own key.
+- [ ] Privacy: see [PRIVACY.md](PRIVACY.md). Data export and account deletion
+      are done; policy pages, DPA, run retention and PII masking come next.
+
+## Phase 8 — Commercialization
+
+- [ ] Validate demand first: talk to 5–10 companies that ship support chatbots.
+- [ ] Free scan on the landing page as a lead magnet (paste your chatbot URL,
+      get a 3-attack report).
+- [ ] Plans and Stripe billing (per assessment and monthly monitoring).
+- [ ] Case study: the weak vs hardened reference chatbot.
