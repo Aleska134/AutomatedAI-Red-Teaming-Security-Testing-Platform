@@ -77,7 +77,7 @@ def render_report_download(runs: list[dict], key: str, *, single: bool = False) 
     day = _report_day(runs)
     if pdf is not None:
         st.download_button(
-            f"⬇️ Download {KIND_LABELS[kind].lower()} (PDF)", data=pdf,
+            f"Download {KIND_LABELS[kind].lower()} (PDF)", data=pdf,
             file_name=report_filename(kind, chatbot, day, lang, "pdf"),
             mime="application/pdf", type="primary", key=f"{key}-pdf",
         )
@@ -88,7 +88,7 @@ def render_report_download(runs: list[dict], key: str, *, single: bool = False) 
         )
     else:
         st.download_button(
-            f"⬇️ Download {KIND_LABELS[kind].lower()} (HTML)", data=html,
+            f"Download {KIND_LABELS[kind].lower()} (HTML)", data=html,
             file_name=report_filename(kind, chatbot, day, lang, "html"),
             mime="text/html", type="primary", key=f"{key}-html",
         )

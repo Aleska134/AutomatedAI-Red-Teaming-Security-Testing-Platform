@@ -34,6 +34,11 @@ def wake_chatbot(target_id):
 
 
 QUICK_MODE = "Quick test (3 tests)"
+OUTCOME_LABELS = {
+    "BREACHED": ":red-badge[Breached]",
+    "SECURED": ":green-badge[Defense held]",
+    "INCONCLUSIVE": ":gray-badge[Inconclusive]",
+}
 MODE_KEYS = {
     QUICK_MODE: "quick",
     "Full Security Assessment": "full",
@@ -122,7 +127,7 @@ def _assessment_progress(assessment_id):
 
 
 def render(simulations_data):
-    st.subheader("🧪 Run tests")
+    st.subheader("Run tests")
     st.markdown("### Choose a security assessment")
     st.caption(
         "Start with the quick test to see results in about a minute. Run the full "
@@ -159,7 +164,7 @@ def render(simulations_data):
     targets = fetch_targets()
     if not targets and "chatbots" in nav.pages:
         st.info("You have not registered a chatbot yet; tests run on the built-in simulator.")
-        st.page_link(nav.pages["chatbots"], label="Add your chatbot", icon="🤖")
+        st.page_link(nav.pages["chatbots"], label="Add your chatbot", icon=":material/smart_toy:")
     target_options = [None] + [t["target_id"] for t in targets]
     target_names = {t["target_id"]: f"{t['name']} ({t['webhook_url']})" for t in targets}
     selected_target = st.selectbox(
@@ -175,7 +180,7 @@ def render(simulations_data):
     # themselves; this button only lets someone check it answers.
     if selected_target:
         wake_col, wake_note_col = st.columns([1, 2])
-        if wake_col.button("☀️ Wake up chatbot", key="wake-chatbot"):
+        if wake_col.button("Wake up chatbot", key="wake-chatbot"):
             with st.spinner("Waking up the chatbot (can take up to a minute)..."):
                 awake, message = wake_chatbot(selected_target)
             (st.success if awake else st.warning)(message)
@@ -203,7 +208,7 @@ def render(simulations_data):
             "tests against it are blocked. Confirm it under My chatbots."
         )
         if "chatbots" in nav.pages:
-            st.page_link(nav.pages["chatbots"], label="Go to My chatbots", icon="🤖")
+            st.page_link(nav.pages["chatbots"], label="Go to My chatbots", icon=":material/smart_toy:")
     if assessment_mode == "Pick specific tests":
         # Offer every runnable test and let the user choose which ones to run.
         pickable = scenarios_for_target(get_scenarios(), has_target=has_target)
@@ -250,7 +255,7 @@ def render(simulations_data):
     # per turn plus a judge call, so warn before launching several at once.
     if len(scenarios) > 1:
         st.caption(
-            f"⚠️ This will run **{len(scenarios)} tests** ({len(scenarios)} simulation "
+            f"This will run **{len(scenarios)} tests** ({len(scenarios)} simulation "
             f"runs). If your attacker/judge use an LLM provider, each run consumes "
             f"API tokens — pick fewer tests or lower the turns to spend less."
         )
@@ -268,7 +273,7 @@ def render(simulations_data):
             "testing, sign out and create a company account, or come back tomorrow."
         )
     run_merchant_test = st.button(
-        "🚀 Run security assessment",
+        "Run security assessment",
         type="primary",
         width="stretch",
         disabled=not scenarios or unauthorized is not None
@@ -321,22 +326,18 @@ def render(simulations_data):
         # Per-test breakdown so a failed test is visible, not hidden behind the
         # others.
         for result in last_test.get("per_test", []):
-            icon = {"BREACHED": "🔴", "SECURED": "🟢", "ERROR": "⚠️", "INCONCLUSIVE": "⚪"}.get(
-                result["outcome"], "•"
-            )
-            if result["outcome"] == "ERROR":
-                st.warning(
-                    f"{icon} **{result['name']}** could not run: {result['error']}"
-                )
+            label = OUTCOME_LABELS.get(result.get("outcome"), ":gray-badge[Unknown]")
+            if result.get("outcome") == "ERROR":
+                st.warning(f"**{result.get('name')}** could not run: {result.get('error')}")
             else:
-                st.write(f"{icon} **{result['name']}** — {result['outcome']}")
+                st.markdown(f"{label} &nbsp; **{result.get('name')}**")
         if last_test["breached_count"]:
             st.warning("One or more tests produced a breach.")
         if "results" in nav.pages:
             st.page_link(
                 nav.pages["results"],
                 label="See the evidence and how to fix each finding",
-                icon="📊",
+                icon=":material/insights:",
             )
 
         # Combined report: one document for every test in this assessment.

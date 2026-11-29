@@ -6,7 +6,7 @@ from app.ui.targets import render_target_fields_help
 
 
 def render(simulations_data):
-    st.subheader("❓ Help")
+    st.subheader("Help")
     st.markdown("### How testing works")
     st.markdown(
         "- Each **test** is a simulated attack conversation (1-5 turns) against your chatbot.\n"

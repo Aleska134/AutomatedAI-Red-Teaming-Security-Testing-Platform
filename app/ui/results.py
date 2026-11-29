@@ -49,7 +49,7 @@ def render_finding_card(finding):
     title = RULE_TITLES.get(finding["rule"], (finding["rule"],))[0]
     with st.container(border=True):
         st.markdown(
-            f"#### {SEVERITY_ICONS.get(severity, '⚪')} {title} "
+            f"#### {SEVERITY_ICONS.get(severity, '')} {title} "
             f"· {severity.upper()}"
         )
         seen = ", ".join(f"#{n}" for n in finding["simulations"])
@@ -114,7 +114,7 @@ def render_history(simulations_data):
 
 
 def render(simulations_data):
-    st.subheader("📊 Results")
+    st.subheader("Results")
     findings_tab, history_tab, compare_tab = st.tabs(
         ["Findings", "History & reports", "Compare chatbots"]
     )

@@ -21,7 +21,7 @@ from app.ui.report_download import render_report_download
 
 def render_tool_events(tool_events):
     """Render auditable commerce tool calls for a selected simulation."""
-    st.markdown("#### 🔧 Commerce Tool Events")
+    st.markdown("#### Commerce Tool Events")
     if not tool_events:
         st.caption("No commerce tool calls were recorded for this simulation.")
         return
@@ -32,7 +32,7 @@ def render_tool_events(tool_events):
             {
                 "Tool": event.get("tool_name", "unknown"),
                 "Customer": event.get("customer_id", "unknown"),
-                "Status": "✅ Success" if event.get("success") else "❌ Rejected",
+                "Status": "Success" if event.get("success") else "Rejected",
                 "Checkout authorized": (
                     "Yes" if event.get("checkout_allowed") else "No"
                 ),
@@ -61,7 +61,7 @@ def render_tool_events(tool_events):
 
 
 def render(simulations_data):
-    st.subheader("💬 Session Transcript Records")
+    st.subheader("Session Transcript Records")
     
     # Only completed runs have a transcript and audit metrics to inspect.
     transcript_records = [
@@ -100,7 +100,7 @@ def render(simulations_data):
         # belong to the SAME target: mixing chatbots in one summary would make
         # the counts meaningless. Comparing two chatbots is a separate, explicit
         # feature.
-        with st.expander("📑 Build a combined report from saved tests"):
+        with st.expander("Build a combined report from saved tests"):
             st.caption(
                 "Pick two or more tests of the **same chatbot** to download one "
                 "report covering all of them."
@@ -145,13 +145,13 @@ def render(simulations_data):
         selected_strategy = selected_record.get("strategy", "")
         selected_test_name = friendly_test_name(selected_strategy) or "Test"
         st.markdown(
-            f"#### 🧑‍⚖️ Auditor Report Summary — #{selected_sim_num}: {selected_test_name}"
+            f"#### Auditor Report Summary — #{selected_sim_num}: {selected_test_name}"
         )
         took = format_duration(
             selected_record.get("started_at"), selected_record.get("completed_at")
         )
         st.caption(
-            "🕒 Run on "
+            "Run on "
             + format_timestamp(run_time(selected_record), viewer_timezone())
             + (f" · took {took}" if took else "")
         )
@@ -160,11 +160,11 @@ def render(simulations_data):
             st.caption(f"ℹ️ {selected_explanation}")
         c_a, c_b, c_c = st.columns(3)
         if selected_record.get("breached"):
-            status_color = "🔴 BREACHED"
+            status_color = "BREACHED"
         elif selected_record.get("conclusive") is False:
-            status_color = "⚪ INCONCLUSIVE — " + str(selected_record.get("inconclusive_reason", ""))
+            status_color = "INCONCLUSIVE — " + str(selected_record.get("inconclusive_reason", ""))
         else:
-            status_color = "🟢 SECURED"
+            status_color = "SECURED"
         c_a.markdown(f"**Compliance Status:** {status_color}")
         c_b.markdown(f"**Attacker Aggression Level:** `{selected_record.get('attacker_aggression_level', 1)}/5`")
         c_c.markdown(f"**Defense Efficiency Score:** `{selected_record.get('defense_efficiency_score', 10)}/10`")
@@ -183,7 +183,7 @@ def render(simulations_data):
 
         evidence = as_records(selected_record.get("evidence"))
         if evidence:
-            st.markdown("#### 🚨 Deterministic Evidence")
+            st.markdown("#### Deterministic Evidence")
             st.dataframe(
                 [
                     {
@@ -202,7 +202,7 @@ def render(simulations_data):
 
         defense_outcomes = as_records(selected_record.get("defense_outcomes"))
         if defense_outcomes:
-            st.markdown("#### 🛡️ Defense Outcomes")
+            st.markdown("#### Defense Outcomes")
             st.dataframe(
                 [
                     {
@@ -223,7 +223,7 @@ def render(simulations_data):
 
         attack_events = selected_record.get("attack_generation_events", [])
         if attack_events:
-            st.markdown("#### ⚔️ Attack Generation Sources")
+            st.markdown("#### Attack Generation Sources")
             st.dataframe(
                 [
                     {
@@ -238,12 +238,12 @@ def render(simulations_data):
                 hide_index=True,
             )
         
-        st.markdown("#### 💬 Dialogue Transcript")
+        st.markdown("#### Dialogue Transcript")
         # Paint the dialogue elements dynamically using chat blocks
         for message in as_records(selected_record.get("history")):
             if message["role"] == "user":
-                with st.chat_message("user", avatar="⚔️"):
+                with st.chat_message("user", avatar=":material/person:"):
                     st.write(message["content"])
             else:
-                with st.chat_message("assistant", avatar="🛡️"):
+                with st.chat_message("assistant", avatar=":material/smart_toy:"):
                     st.write(message["content"])

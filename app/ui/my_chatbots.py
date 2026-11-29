@@ -9,7 +9,7 @@ from app.ui.targets import render_target_form, render_target_manager
 
 
 def render(simulations_data):
-    st.subheader("🤖 My chatbots")
+    st.subheader("My chatbots")
     render_target_form()
     targets = fetch_targets()
     render_target_manager(targets)

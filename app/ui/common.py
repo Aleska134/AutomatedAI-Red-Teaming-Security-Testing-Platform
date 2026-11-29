@@ -62,7 +62,7 @@ def fetch_target_names() -> dict:
 SEVERITY_COLORS = {"CRITICAL": "#b42318", "HIGH": "#ef6820", "MEDIUM": "#f79009", "LOW": "#98a2b3"}
 
 
-SEVERITY_ICONS = {"critical": "🔴", "high": "🟠", "medium": "🟡", "low": "⚪"}
+SEVERITY_ICONS = {"critical": "", "high": "", "medium": "", "low": ""}
 
 
 def style_chart(fig, height=280):

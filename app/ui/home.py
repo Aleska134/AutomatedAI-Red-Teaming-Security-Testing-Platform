@@ -32,7 +32,7 @@ def _add_sample_chatbot():
     if response.status_code == 201:
         st.success("Sample chatbot added. Run your first test on the Run tests page.")
         if "tests" in nav.pages:
-            st.page_link(nav.pages["tests"], label="Run a security test", icon="🧪")
+            st.page_link(nav.pages["tests"], label="Run a security test", icon=":material/play_circle:")
     else:
         st.error(humanize_error(response, "Could not add the sample chatbot."))
 
@@ -46,7 +46,7 @@ def render_first_use():
         "3. **Read the results.** Each problem comes with how to fix it."
     )
     if "chatbots" in nav.pages:
-        st.page_link(nav.pages["chatbots"], label="Connect your chatbot", icon="🤖")
+        st.page_link(nav.pages["chatbots"], label="Connect your chatbot", icon=":material/smart_toy:")
     if SAMPLE_CHATBOT_URL:
         st.markdown("#### No chatbot handy?")
         st.caption(
@@ -56,13 +56,13 @@ def render_first_use():
         if st.button("Try the sample chatbot", key="add-sample-chatbot"):
             _add_sample_chatbot()
     if "help" in nav.pages:
-        st.page_link(nav.pages["help"], label="How testing works", icon="❓")
+        st.page_link(nav.pages["help"], label="How testing works", icon=":material/help:")
 
 
 def render_ready_to_test(targets):
     """A chatbot is connected but nothing has run yet: point at the next step."""
     if is_demo():
-        st.markdown("### Welcome to your demo shop 👋")
+        st.markdown("### Welcome to your demo shop")
         st.markdown(
             f"**{targets[0]['name']}** is already connected. It is a customer-support "
             "bot for a fake electronics store, deliberately built with security "
@@ -71,15 +71,15 @@ def render_ready_to_test(targets):
     else:
         st.markdown("### Your chatbot is connected. Run your first test")
     st.markdown(
-        "1. ✅ **Connect a chatbot.**\n"
+        "1. **Connect a chatbot** (done).\n"
         "2. **Run a quick test.** An attacker agent tries prompt injection, an "
         "invented discount and stealing another customer's data (about a minute).\n"
         "3. **Read the results.** Each breach comes with the evidence and how to fix it."
     )
     if "tests" in nav.pages:
-        st.page_link(nav.pages["tests"], label="Run a quick test", icon="🧪")
+        st.page_link(nav.pages["tests"], label="Run a quick test", icon=":material/play_circle:")
     if "help" in nav.pages:
-        st.page_link(nav.pages["help"], label="How testing works", icon="❓")
+        st.page_link(nav.pages["help"], label="How testing works", icon=":material/help:")
 
 
 def render(simulations_data):
@@ -107,7 +107,7 @@ def render(simulations_data):
     }
     color, label, detail = status[merchant_report["risk_status"]]
     st.markdown(
-        f"<div class='status-card' style='background:linear-gradient(135deg,{color},{color}cc)'>"
+        f"<div class='status-card' style='--status:{color}'>"
         f"<div class='label'>Current status</div><div class='headline'>{label}</div>"
         f"<div class='detail'>{detail}</div></div>",
         unsafe_allow_html=True,
@@ -134,4 +134,4 @@ def render(simulations_data):
             f"Latest test: {format_timestamp(run_time(latest), viewer_timezone())}"
         )
     if "tests" in nav.pages:
-        st.page_link(nav.pages["tests"], label="Run a security test", icon="🧪")
+        st.page_link(nav.pages["tests"], label="Run a security test", icon=":material/play_circle:")

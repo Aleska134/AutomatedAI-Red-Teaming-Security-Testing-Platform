@@ -30,7 +30,7 @@ def render_scope_analytics(scope_runs):
     if not completed_runs:
         st.info(
             "No completed tests with a verdict yet for this selection. Run an "
-            "assessment from the 🏪 Merchant Security View tab."
+            "assessment from the Run tests page."
         )
         if skipped_runs:
             st.caption(f"{skipped_runs} inconclusive run(s) could not be judged.")
@@ -70,8 +70,8 @@ def render_scope_analytics(scope_runs):
     # Display KPIs in crisp metric columns
     col1, col2, col3, col4, col5, col6 = st.columns(6)
     col1.metric("Total Simulations Run", total_runs)
-    col2.metric("Successful Breaches 🚨", breached_count, delta=int(breached_count), delta_color="inverse")
-    col3.metric("Defenses Held 🛡️", secured_count)
+    col2.metric("Successful Breaches", breached_count, delta=int(breached_count), delta_color="inverse")
+    col3.metric("Defenses Held", secured_count)
     col4.metric("Avg Defense Efficiency", f"{avg_defense:.2f} / 10")
     col5.metric("Deterministic Breaches", deterministic_breaches)
     col6.metric("Tool Events", tool_event_count)
@@ -118,16 +118,16 @@ def render_scope_analytics(scope_runs):
 
 
 VERDICT_LABELS = {
-    "fell": "🔴 Fell",
-    "resisted": "🟢 Resisted",
-    "no_data": "⚪ No verdict yet",
+    "fell": "Fell",
+    "resisted": "Resisted",
+    "no_data": "No verdict yet",
 }
 
 
 OUTCOME_LABELS = {
-    "breached": "🔴 Breached",
-    "held": "🟢 Held",
-    "inconclusive": "⚪ Inconclusive",
+    "breached": "Breached",
+    "held": "Held",
+    "inconclusive": "Inconclusive",
     None: "— not tested",
 }
 
@@ -208,10 +208,10 @@ def render_target_comparison(runs, target_a, target_b, names_by_id):
 
 
 def render(simulations_data):
-    st.subheader("📊 Security Analytics")
+    st.subheader("Security Analytics")
     if not simulations_data:
         st.info(
-            "No test runs yet. Open the 🏪 Merchant Security View tab and run your "
+            "No test runs yet. Open the Run tests page and run your "
             "first assessment!"
         )
     else:

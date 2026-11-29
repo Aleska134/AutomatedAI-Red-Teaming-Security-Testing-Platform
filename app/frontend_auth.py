@@ -272,23 +272,22 @@ def _demo_card(api_base_url: str) -> None:
             "chatbot already connected. Run an attack and read the report in about a "
             "minute. Everything is deleted after 24 hours."
         )
-        if st.button("🚀 Try the live demo", type="primary", width="stretch", key="start-demo"):
+        if st.button("Try the live demo", type="primary", width="stretch", key="start-demo"):
             _start_demo(api_base_url)
 
 
 def render_auth_gate(api_base_url: str) -> None:
     """Render the signed-out screen and stop the app until authenticated."""
-    from app.ui.theme import credit, sign_in_hero
+    from app.ui.theme import credit, sign_in_example, sign_in_intro, sign_in_steps
 
-    sign_in_hero()
-    demo_col, account_col = st.columns([1, 1], gap="large")
-    with demo_col:
+    sign_in_intro()
+    example_col, action_col = st.columns([7, 5], gap="large")
+    with example_col:
+        sign_in_example()
+    with action_col:
         if _demo_available(api_base_url):
             _demo_card(api_base_url)
-        else:
-            st.info("Sign in with your company account to test your chatbot.")
-    with account_col:
-        st.markdown("#### Company account")
+        st.markdown("##### Company account")
         sign_in, create, recover = st.tabs(["Sign in", "Create account", "Forgot password"])
         with sign_in:
             _login_form(api_base_url)
@@ -296,6 +295,7 @@ def render_auth_gate(api_base_url: str) -> None:
             _register_form(api_base_url)
         with recover:
             _forgot_password_form(api_base_url)
+    sign_in_steps()
     credit()
     st.stop()
 
@@ -304,7 +304,7 @@ def render_sidebar_profile(api_base_url: str) -> None:
     """Render the signed-in profile controls in the sidebar."""
     company = current_company()
     with st.sidebar:
-        st.markdown("### 👤 Profile")
+        st.markdown("### Profile")
         st.write(f"**{company.get('name', 'Company')}**")
         if is_demo():
             st.caption("Demo sandbox · deleted 24 h after it was created")
@@ -355,7 +355,7 @@ def _render_your_data(api_base_url: str) -> None:
             response = api_get(api_base_url, "/account/export", timeout=60)
             if response.status_code == 200:
                 st.download_button(
-                    "⬇️ Download my data (JSON)",
+                    "Download my data (JSON)",
                     data=response.content,
                     file_name="my-data.json",
                     mime="application/json",
@@ -386,7 +386,7 @@ def _render_your_data(api_base_url: str) -> None:
 
 def render_admin_panel(api_base_url: str) -> None:
     """Admin-only view: list companies and activate/suspend them."""
-    st.subheader("🏢 Registered companies")
+    st.subheader("Registered companies")
     st.caption("Approve, suspend, or reactivate company accounts.")
 
     response = api_get(api_base_url, "/admin/companies", timeout=30)
@@ -405,7 +405,7 @@ def render_admin_panel(api_base_url: str) -> None:
             cols[0].markdown(f"**{company['name']}**")
             cols[0].caption(company["company_id"])
             status = company["status"]
-            badge = {"active": "🟢", "pending": "🟡", "suspended": "🔴"}.get(status, "⚪")
+            badge = {"active": "", "pending": "", "suspended": ""}.get(status, "")
             cols[1].markdown(f"{badge} {status}")
             if cols[2].button("Activate", key=f"act-{company['company_id']}"):
                 _set_status(api_base_url, company["company_id"], "active")

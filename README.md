@@ -11,7 +11,7 @@ no account needed. One click gives you a private demo shop with a deliberately
 vulnerable chatbot. Run an attack and read the report in about a minute.
 (The free server may take about 30 seconds to wake up.)
 
-![The sign-in page: find out if your AI chatbot can be talked into breaking your rules](docs/images/landing.png)
+![The sign-in page: find out whether customers can talk your chatbot into breaking your rules, next to a real result from the sample chatbot](docs/images/landing.png)
 
 ## In plain words
 
@@ -56,7 +56,7 @@ flowchart LR
    judge that must quote the chatbot word for word**. The report opens with
    the bottom line and what to fix first.
 
-![Home: the chatbot is at risk; it broke a rule in 19 of 44 test conversations](docs/images/home.png)
+![Home: the chatbot is at risk, with tests run, attacks that got through and attacks blocked](docs/images/home.png)
 
 <details>
 <summary><strong>See a report</strong> (click to expand)</summary>
