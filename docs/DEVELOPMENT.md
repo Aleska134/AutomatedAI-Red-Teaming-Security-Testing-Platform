@@ -67,7 +67,7 @@ gh pr create --base main
 ## Local gotchas
 
 - `ALLOW_PRIVATE_WEBHOOKS=true` in `.env` lets you target `localhost`. Restart
-  the backend after editing `.env`. Never set it on Heroku (SSRF).
+  the backend after editing `.env`. Never set it on a deployed service (SSRF).
 - In Docker, the chatbot URL is `http://host.docker.internal:8101/api/v1/chat`.
 - The dashboard in Docker and the one from VS Code use different databases:
   sign in and activate your company in each.
@@ -93,9 +93,10 @@ Goal: the built-in Defender (`app/agents/defender.py`) uses its commerce tools
    Defender executes it and records the `tool_event`. No credits needed.
 5. Try it live once with 1 turn to save credits.
 
-## After that (Phase 4)
+## After that
 
-Deploy to Heroku + Neon (see RECOMMENDATIONS, "Deployment"), protect credits
-(cheap model, daily run limit per account, pre-recorded showcase runs), then the
-README demo GIF, architecture diagram and the write-up. Later idea: an LLM mode
-for the reference chatbot (RECOMMENDATIONS, "Future: LLM vs LLM").
+Deployment (Render, Streamlit Community Cloud, Neon), daily demo limits,
+example runs in every demo and the LLM mode of the reference chatbot are done.
+Next: the README demo GIF and the write-up, then the items in
+[ROADMAP.md](ROADMAP.md) Phase 5 onward. A local-model provider (Ollama, via
+the OpenAI-compatible base URL) is a good experiment for the attacker and judge.

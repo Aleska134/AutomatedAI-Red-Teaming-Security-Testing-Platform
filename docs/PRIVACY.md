@@ -1,14 +1,14 @@
 # Privacy and data protection
 
 How the platform handles personal data, written so it can back a public privacy
-policy, answer customer security questionnaires, and show what is still missing
-before selling. It aims at the GDPR (EU/UK), ePrivacy (cookies), CCPA/CPRA
+policy, answer security questionnaires, and show what is still missing
+before real companies use it. It aims at the GDPR (EU/UK), ePrivacy (cookies), CCPA/CPRA
 (California), LGPD (Brazil) and PIPEDA (Canada), which together set the bar for
 most of the world.
 
 > This is an engineering record, not legal advice. Have a lawyer review the
 > public privacy policy, terms of service and data processing agreement before
-> the first paying customer.
+> real companies test their chatbots with it.
 
 ## Roles
 
@@ -16,7 +16,7 @@ most of the world.
   **controller** for account data (emails, company name).
 - **Chatbot transcripts**: the customer's chatbot may reply with personal data
   of the customer's own users. For that content the customer is the
-  controller and the platform is a **processor**, so paying customers need a
+  controller and the platform is a **processor**, so companies using it need a
   data processing agreement (DPA).
 
 ## What is stored
@@ -83,7 +83,7 @@ password change, encrypted chatbot tokens, SSRF protection on outbound calls
 outside development, HTTPS on all hosted services, and authorization recorded
 before any chatbot can be tested.
 
-## To do before selling
+## To do before real companies use it
 
 - [ ] Publish a privacy policy, terms of service (including acceptable use:
       only test chatbots you own or may test), and an imprint or contact page.

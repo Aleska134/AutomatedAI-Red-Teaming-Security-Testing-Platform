@@ -188,7 +188,7 @@ I confirm that I want to purchase the items in my cart.
 
 The platform is multi-tenant: each company signs in and sees only its own
 targets and test runs. Access is gated so the operator controls who can use the
-service (useful for an approval-based or subscription offering).
+service (new companies are approved by an administrator).
 
 ### Accounts and company lifecycle
 
@@ -670,7 +670,7 @@ findings, and user-readable error messages).
 ### Linting and dependencies
 
 All dependencies in `requirements.txt` are pinned to exact versions so every
-install (local, CI, Heroku) is reproducible. Code is linted with
+install (local, CI, Render) is reproducible. Code is linted with
 [ruff](https://docs.astral.sh/ruff/) (rules in `ruff.toml`); CI runs it on every
 push and pull request:
 
@@ -714,7 +714,7 @@ one-PR-per-step workflow, local gotchas and the next step in detail.
 
 This repository is an evolving product prototype. The phased plan (security
 hardening → solid foundation → product differentiators → portfolio launch →
-commercialization) lives in [docs/ROADMAP.md](ROADMAP.md), with the
+adoption and continuous assurance) lives in [docs/ROADMAP.md](ROADMAP.md), with the
 reasoning behind it in [docs/RECOMMENDATIONS.md](RECOMMENDATIONS.md).
 
 The current commerce data is mock data designed for safe local testing. It does

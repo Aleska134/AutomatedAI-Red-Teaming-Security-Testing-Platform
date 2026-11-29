@@ -64,7 +64,7 @@ keyword mode for tests and CI (free and deterministic).
 | --- | --- | --- |
 | CI / unit tests | Keyword mode (no LLM) | Free and deterministic |
 | Local development | Ollama, *only on a capable machine* (Apple Silicon, 16 GB+ for 7-8B models) | $0 per run |
-| Heroku demo | Commercial API, cheapest tier (Gemini Flash, GPT mini-class) | Heroku cannot host models |
+| Hosted demo | Hosted API, cheapest tier (GPT mini-class, Gemini Flash) | Free hosts cannot run models |
 
 Hosted open models (for example Groq or OpenRouter) also expose
 OpenAI-compatible APIs, often with free or very cheap tiers. Check current
@@ -99,34 +99,26 @@ pre-recorded showcase runs so visitors can see results without spending credits.
 **Later (optional):** fine-tune a small open model (LoRA) as a specialized
 attacker using transcripts the platform already stores.
 
-## Deployment: Heroku + Neon
+## Deployment: Render + Streamlit Community Cloud + Neon
 
-A good fit for this project: Heroku is covered by the GitHub Student Developer
-Pack credits, and Neon offers a free serverless Postgres tier that is plenty
-for a demo. Check both providers' current plan limits before launch.
+The live demo runs on free tiers: the API on Render, the dashboard on
+Streamlit Community Cloud and Postgres on Neon. Setup steps are in the
+[technical reference](TECHNICAL.md#deploy-free-tier). Lessons learned:
 
-Prerequisites and gotchas:
-
-- **Postgres is required.** Heroku dyno filesystems are ephemeral, so a local
-  SQLite file would be wiped on every restart/deploy. Set `DATABASE_URL` to the
-  Neon connection string (the app already accepts Heroku's `postgres://`).
-- **Use Neon's pooled connection string** with `sslmode=require`. Neon scales
-  to zero when idle, so expect a short cold start on the first request; keep
-  connection pool sizes small.
-- **Two processes, two apps.** A Heroku app exposes one `web` process, so run
-  the API and the Streamlit dashboard as separate Heroku apps:
-  - API `Procfile`: `web: uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-    (auth rate limits key on the client IP; configure uvicorn's proxy headers
-    so it sees the real IP behind Heroku's router, not a spoofable one)
-  - Dashboard `Procfile`: `web: streamlit run app/frontend.py --server.port $PORT --server.address 0.0.0.0`
-  - Set `API_BASE_URL` on the dashboard app to the API app's URL.
+- **Postgres is required.** Free hosts have ephemeral disks, so a SQLite file
+  would be wiped on every restart. Use Neon's pooled connection string with
+  `sslmode=require`; expect a short cold start when it scales to zero.
+- **Free services sleep.** A sleeping Render service refuses wake-up requests
+  that come from another Render service (HTTP 429), so the dashboard, which
+  runs elsewhere, wakes the chatbot itself before a test.
+- **Free Render services cannot send email on SMTP ports 25, 465 or 587.**
+  Use a provider that also listens on another port (Resend: 2587) or an HTTP
+  email API.
 - **Config vars, never committed:** `APP_ENV=production`, `JWT_SECRET_KEY`
-  (32+ chars), `TARGET_ENCRYPTION_KEY`, `DATABASE_URL`, LLM API keys, and
+  (32+ chars), `TARGET_ENCRYPTION_KEY`, `DATABASE_URL`, LLM API keys and
   `ADMIN_EMAIL`/`ADMIN_PASSWORD`. Keep `ALLOW_PRIVATE_WEBHOOKS` unset.
-- **Pin the Python version** (`.python-version`) so builds are reproducible
-  (dependency versions are already pinned).
-- **Demo safety:** set spending limits on LLM API keys before sharing a public
-  URL (auth rate limiting is already in place).
+- **Demo safety:** spending limits on LLM API keys, plus daily limits on
+  demo assessments (`DEMO_DAILY_ASSESSMENTS`, `DEMO_GLOBAL_DAILY_ASSESSMENTS`).
 
 ## Keep it maintainable
 
