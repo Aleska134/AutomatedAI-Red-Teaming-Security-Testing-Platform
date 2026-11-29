@@ -68,6 +68,16 @@ def test_run_tests_renders_the_combined_report_after_an_assessment():
     assert any("combined report" in b.label for b in at.get("download_button"))
 
 
-@pytest.mark.parametrize("page", ["results", "logs"])
+@pytest.mark.parametrize("page", ["results", "logs", "chatbots"])
 def test_results_pages_render(page):
     _render(page, [RUN])
+
+
+def test_custom_connection_fields_appear_when_chosen():
+    at = AppTest.from_file(SCRIPT, default_timeout=60)
+    at.session_state["page"] = "chatbots"
+    at.session_state["sims"] = []
+    at.run()
+    at.selectbox(key="create-conn-type").set_value("custom").run()
+    assert not at.exception
+    assert any(t.label == "Request body (JSON)" for t in at.text_area)

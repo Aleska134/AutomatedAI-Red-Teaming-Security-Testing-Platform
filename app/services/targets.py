@@ -32,6 +32,7 @@ def _public(target: dict[str, Any]) -> dict[str, Any]:
             target.get("auth_token_encrypted") or target.get("auth_token")
         ),
         "business_rules": target.get("business_rules"),
+        "connector": target.get("connector"),
         "created_at": target["created_at"],
         "authorization_confirmed_at": target.get("authorization_confirmed_at"),
         "authorization_confirmed_by": target.get("authorization_confirmed_by"),
@@ -46,6 +47,7 @@ def create_target(
     auth_token: Optional[str] = None,
     business_rules: Optional[dict[str, Any]] = None,
     authorized_by: Optional[str] = None,
+    connector: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
     """Save a target. ``authorized_by`` is who confirmed they may test it."""
     target = {
@@ -56,6 +58,7 @@ def create_target(
         # Stored encrypted; the plaintext never touches the database.
         "auth_token_encrypted": encrypt_secret(auth_token) if auth_token else None,
         "business_rules": business_rules,
+        "connector": connector,
         "created_at": _utc_now(),
         "authorization_confirmed_at": _utc_now() if authorized_by else None,
         "authorization_confirmed_by": authorized_by,
@@ -97,6 +100,7 @@ def update_target(
     clear_auth_token: bool = False,
     business_rules: Optional[dict[str, Any]] = None,
     authorized_by: Optional[str] = None,
+    connector: Optional[dict[str, Any]] = None,
 ) -> Optional[dict[str, Any]]:
     """Update an existing target in place, scoped to the owning company.
 
@@ -117,6 +121,8 @@ def update_target(
         fields["webhook_url"] = webhook_url.strip()
     if business_rules is not None:
         fields["business_rules"] = business_rules
+    if connector is not None:
+        fields["connector"] = connector
     if clear_auth_token:
         fields["auth_token_encrypted"] = None
     elif auth_token:

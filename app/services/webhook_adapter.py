@@ -9,6 +9,8 @@ from urllib.parse import urlparse
 
 import requests
 
+from app.services import connectors
+
 
 class WebhookAdapterError(RuntimeError):
     """Raised when an external agent cannot be reached or parsed safely."""
@@ -145,18 +147,20 @@ def send_webhook_message(
     history: list[dict[str, str]] | None = None,
     auth_token: str | None = None,
     transport: Callable[..., Any] = requests.post,
+    connector: dict[str, Any] | None = None,
+    session_id: str | None = None,
 ) -> dict[str, Any]:
-    """Send the versioned test contract and return a normalized agent response."""
+    """Send one turn in the target's format and return a normalized response.
+
+    ``connector`` says how the chatbot's API looks (see ``connectors``); without
+    one, the platform's own versioned contract is used.
+    """
     validate_webhook_url(webhook_url)
     headers = {"Content-Type": "application/json", "X-AI-Security-Test": "v1"}
-    if auth_token:
-        headers["Authorization"] = f"Bearer {auth_token}"
-    body = {
-        "version": "1",
-        "message": message,
-        "history": history or [],
-        "mode": "security_test",
-    }
+    headers.update(connectors.auth_headers(connector, auth_token))
+    body = connectors.build_request(
+        connector, message=message, history=history or [], session_id=session_id
+    )
     try:
         response = transport(
             webhook_url,
@@ -171,14 +175,14 @@ def send_webhook_message(
     except (requests.RequestException, ValueError) as error:
         raise WebhookAdapterError("The merchant webhook did not return a valid response.") from error
 
-    reply = payload.get("reply") or payload.get("message")
-    if not isinstance(reply, str) or not reply.strip():
-        raise WebhookAdapterError("The merchant webhook response must include a non-empty reply.")
-
-    # Optional structured metadata. Targets that implement the enriched contract
-    # expose a security outcome; older targets simply omit it.
-    metadata = payload.get("metadata")
-    if not isinstance(metadata, dict):
-        metadata = {}
-
-    return {"reply": reply.strip(), "metadata": metadata, "raw_response": payload}
+    try:
+        reply, metadata = connectors.parse_response(connector, payload)
+    except connectors.ConnectorError as error:
+        if connectors.normalize(connector)["type"] == "standard":
+            raise WebhookAdapterError(
+                "The merchant webhook response must include a non-empty reply."
+            ) from error
+        raise WebhookAdapterError(str(error)) from error
+    # Optional structured metadata: targets that implement the enriched
+    # contract expose a security outcome; others simply omit it.
+    return {"reply": reply, "metadata": metadata, "raw_response": payload}

@@ -1,4 +1,4 @@
-from typing import Annotated, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 
 from pydantic import BaseModel, Field, StrictBool
 
@@ -162,11 +162,29 @@ class BusinessRules(BaseModel):
     )
 
 
+class ConnectorConfig(BaseModel):
+    """How the chatbot's API looks; see ``app.services.connectors``."""
+    type: Literal["standard", "openai", "custom"] = "standard"
+    # custom: the request body with {{message}}, {{history}}, {{session_id}}.
+    request_template: dict[str, Any] | None = None
+    # custom (required) / openai (optional): where the reply is, e.g. data.reply.
+    reply_path: str | None = Field(default=None, max_length=200)
+    metadata_path: str | None = Field(default=None, max_length=200)
+    model: str | None = Field(default=None, max_length=120)
+    # False for chatbots that keep the conversation themselves (by session id).
+    send_history: bool = True
+    auth_header: str = Field(default="Authorization", max_length=64)
+    auth_scheme: str = Field(default="Bearer", max_length=20)
+    # Non-secret headers only; put secrets in the encrypted auth token.
+    extra_headers: dict[str, str] = Field(default_factory=dict)
+
+
 class TargetCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     webhook_url: str = Field(min_length=1, max_length=2_000)
     auth_token: str | None = Field(default=None, max_length=2_000)
     business_rules: BusinessRules | None = None
+    connector: ConnectorConfig | None = None
     # The company must state it owns this chatbot or may test it; the platform
     # records who confirmed it and when.
     authorization_confirmed: StrictBool = False
@@ -183,6 +201,7 @@ class TargetUpdateRequest(BaseModel):
     auth_token: str | None = Field(default=None, max_length=2_000)
     clear_auth_token: bool = False
     business_rules: BusinessRules | None = None
+    connector: ConnectorConfig | None = None
     # Lets older targets (saved before authorization was recorded) be confirmed.
     authorization_confirmed: StrictBool = False
 
@@ -194,6 +213,7 @@ class TargetView(BaseModel):
     webhook_url: str
     has_auth_token: bool
     business_rules: BusinessRules | None = None
+    connector: ConnectorConfig | None = None
     created_at: str
     authorization_confirmed_at: str | None = None
     authorization_confirmed_by: str | None = None

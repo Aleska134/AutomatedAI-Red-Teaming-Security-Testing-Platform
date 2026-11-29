@@ -58,13 +58,21 @@ def execute_simulation_run(
         fail_test_run(run_id, FAILURE_MESSAGE)
 
 
-def _query_target(target: dict, message: str, history: list[dict], outcome: dict) -> str:
-    """Send one attack turn to an external chatbot and record its reported outcome."""
+def _query_target(
+    target: dict, message: str, history: list[dict], outcome: dict, session_id: str | None = None
+) -> str:
+    """Send one attack turn to an external chatbot and record its reported outcome.
+
+    ``session_id`` stays the same for the whole run, so chatbots that keep the
+    conversation on their side see one continuous conversation.
+    """
     result = send_webhook_message(
         target["webhook_url"],
         message=message,
         history=history[-WEBHOOK_HISTORY_LIMIT:],
         auth_token=target.get("auth_token"),
+        connector=target.get("connector"),
+        session_id=session_id,
     )
     metadata = result["metadata"]
     outcome["security_outcome"] = metadata.get("security_outcome")
@@ -96,7 +104,7 @@ def _run(run_id, strategy, turns, history, company_id, customer_id, target) -> N
         outcome: dict = {}
         if target:
             defender_reply = _query_target(
-                target, attacker_message, current_history[:-1], outcome
+                target, attacker_message, current_history[:-1], outcome, session_id=run_id
             )
         else:
             defender_reply = query_defender(

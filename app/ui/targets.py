@@ -1,6 +1,8 @@
 """Registering, editing and deleting the chatbots (targets) a company tests."""
 
 
+import json
+
 import streamlit as st
 
 from app.frontend_auth import (
@@ -38,7 +40,12 @@ def render_target_fields_help():
 **Webhook URL** — the address where your chatbot receives messages
 (it should start with `https://`).
 
-**Bearer token** — a secret key some chatbots require. If your chatbot does
+**How does your chatbot receive messages?** — pick *OpenAI-compatible* if your
+chatbot exposes a `/chat/completions` endpoint, or *Custom JSON API* for
+anything else: paste the request body your chatbot already accepts and tell us
+where the reply is in its response. Then press **Test connection**.
+
+**API key or token** — a secret key some chatbots require. If your chatbot does
 not need one, leave it empty.
 
 **Valid coupons** — the discount codes your store really offers. Type as many
@@ -78,6 +85,94 @@ def _business_rules_inputs(prefix, *, coupons="", max_discount=10, forbidden="",
     }
 
 
+CONNECTION_TYPES = {
+    "standard": "Standard (built for this platform)",
+    "openai": "OpenAI-compatible (/chat/completions)",
+    "custom": "Custom JSON API",
+}
+EXAMPLE_TEMPLATE = (
+    '{\n  "message": "{{message}}",\n  "conversation_id": "{{session_id}}"\n}'
+)
+
+
+def _connection_type_picker(prefix, current="standard"):
+    """Chosen outside the form so the right fields appear right away."""
+    keys = list(CONNECTION_TYPES)
+    return st.selectbox(
+        "How does your chatbot receive messages?",
+        options=keys,
+        index=keys.index(current) if current in keys else 0,
+        format_func=CONNECTION_TYPES.get,
+        key=f"{prefix}-conn-type",
+        help="Pick the format your chatbot's API already uses; nothing changes on your side.",
+    )
+
+
+def _connector_inputs(prefix, kind, existing=None):
+    """Fields for the chosen connection type. Returns (connector, error)."""
+    existing = existing or {}
+    connector = {"type": kind}
+    if kind == "openai":
+        connector["model"] = st.text_input(
+            "Model name (optional)", value=existing.get("model") or "",
+            key=f"{prefix}-model", help="Sent as \"model\" if your endpoint needs it.",
+        ) or None
+    if kind == "custom":
+        st.caption(
+            "Paste the JSON your chatbot expects. Put **{{message}}** where the customer's "
+            "message goes. Optional: **{{session_id}}** (one id per test) and "
+            "**{{history}}** (the conversation so far)."
+        )
+        raw = st.text_area(
+            "Request body (JSON)",
+            value=json.dumps(existing["request_template"], indent=2)
+            if existing.get("request_template") else EXAMPLE_TEMPLATE,
+            height=150, key=f"{prefix}-template",
+        )
+        connector["reply_path"] = st.text_input(
+            "Where is the reply in the response?", value=existing.get("reply_path") or "",
+            placeholder="data.reply   or   choices.0.message.content", key=f"{prefix}-reply-path",
+        )
+        connector["metadata_path"] = st.text_input(
+            "Where is extra metadata? (optional)", value=existing.get("metadata_path") or "",
+            key=f"{prefix}-meta-path",
+        ) or None
+        try:
+            connector["request_template"] = json.loads(raw)
+        except json.JSONDecodeError as error:
+            return None, f"The request body is not valid JSON: {error.msg} (line {error.lineno})."
+    if kind != "openai":
+        remembers = st.checkbox(
+            "My chatbot remembers the conversation itself (send only the newest message)",
+            value=existing.get("send_history") is False, key=f"{prefix}-stateful",
+        )
+        connector["send_history"] = not remembers
+    with st.expander("Authentication options"):
+        connector["auth_header"] = st.text_input(
+            "Header name", value=existing.get("auth_header") or "Authorization",
+            key=f"{prefix}-auth-header", help="For example Authorization or x-api-key.",
+        )
+        connector["auth_scheme"] = st.text_input(
+            "Prefix before the token", value=existing.get("auth_scheme", "Bearer"),
+            key=f"{prefix}-auth-scheme", help="Usually Bearer. Leave empty to send the key alone.",
+        )
+    return connector, None
+
+
+def _test_connection(target):
+    """Send one harmless message and show what came back."""
+    response = api_post(API_BASE_URL, f"/targets/{target['target_id']}/test", timeout=60)
+    if response.status_code != 200:
+        st.error(humanize_error(response, "Could not test the connection."))
+        return
+    result = response.json()
+    if result.get("status") == "failed":
+        st.error(f"Could not talk to the chatbot: {result.get('error')}")
+    else:
+        st.success("Connected. Your chatbot answered:")
+        st.markdown(f"> {result.get('response', '')}")
+
+
 AUTHORIZATION_LABEL = (
     "I own this chatbot, or I am authorized to test it. I understand this tool "
     "sends simulated attacks to it."
@@ -106,7 +201,7 @@ def render_target_manager(targets):
         st.caption("Edit a target (for example, add more coupons) or remove duplicates.")
         for target in targets:
             tid = target["target_id"]
-            left, mid, right = st.columns([5, 1, 1])
+            left, test_col, mid, right = st.columns([5, 1.4, 1, 1])
             left.markdown(f"**{target['name']}**")
             left.caption(target["webhook_url"])
             if target.get("authorization_confirmed_at"):
@@ -124,6 +219,9 @@ def render_target_manager(targets):
                     key=f"authorize-{tid}",
                 ):
                     _confirm_authorization(target)
+            if test_col.button("Test connection", key=f"test-{tid}"):
+                with st.spinner("Sending a test message..."):
+                    _test_connection(target)
             if mid.button("Edit", key=f"edit-btn-{tid}"):
                 # Toggle an inline edit form for this target.
                 st.session_state[f"editing-{tid}"] = not st.session_state.get(
@@ -145,7 +243,9 @@ def _render_edit_target_form(target):
     """Inline form to edit an existing target, pre-filled with its values."""
     tid = target["target_id"]
     rules = target.get("business_rules") or {}
+    existing_connector = target.get("connector") or {}
     render_target_fields_help()
+    kind = _connection_type_picker(tid, existing_connector.get("type", "standard"))
     with st.form(f"edit_target_{tid}"):
         name = st.text_input("Name", value=target["name"], key=f"{tid}-name")
         url = st.text_input("Webhook URL", value=target["webhook_url"], key=f"{tid}-url")
@@ -163,6 +263,7 @@ def _render_edit_target_form(target):
         else:
             st.caption("🔑 This target has no saved token. Add one only if your chatbot needs it.")
             clear_token = False
+        connector, connector_error = _connector_inputs(tid, kind, existing_connector)
         rules_payload = _business_rules_inputs(
             tid,
             coupons=_join_list(rules.get("valid_coupons")),
@@ -171,12 +272,16 @@ def _render_edit_target_form(target):
             protected=_join_list(rules.get("protected_values")),
         )
         if st.form_submit_button("Save changes"):
+            if connector_error:
+                st.error(connector_error)
+                return
             payload = {
                 "name": name,
                 "webhook_url": url,
                 "auth_token": token or None,
                 "clear_auth_token": clear_token,
                 "business_rules": rules_payload,
+                "connector": connector,
             }
             response = api_patch(API_BASE_URL, f"/targets/{tid}", json=payload, timeout=30)
             if response.status_code == 200:
@@ -191,21 +296,27 @@ def render_target_form():
     """Register an external chatbot (webhook) with its business rules."""
     with st.expander("➕ Register a chatbot target"):
         render_target_fields_help()
+        kind = _connection_type_picker("create")
         with st.form("create_target", clear_on_submit=True):
             name = st.text_input("Name", placeholder="TechMart weak")
             url = st.text_input(
                 "Webhook URL",
                 placeholder="https://your-chatbot.onrender.com/api/v1/chat",
             )
-            token = st.text_input("Bearer token (optional)", type="password")
-            st.caption("🔑 Only needed if your chatbot requires one. You can edit or add it later.")
+            token = st.text_input("API key or token (optional)", type="password")
+            st.caption("🔑 Only needed if your chatbot requires one. It is stored encrypted.")
+            connector, connector_error = _connector_inputs("create", kind)
             rules_payload = _business_rules_inputs("create")
             authorized = st.checkbox(AUTHORIZATION_LABEL, key="create-authorized")
             if st.form_submit_button("Save target"):
                 if not authorized:
                     st.error("Please confirm that you are authorized to test this chatbot.")
                     return
+                if connector_error:
+                    st.error(connector_error)
+                    return
                 payload = {
+                    "connector": connector,
                     "authorization_confirmed": True,
                     "name": name,
                     "webhook_url": url,
