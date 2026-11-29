@@ -93,8 +93,9 @@ deployment. It shows:
   a grounded rubric (a finding counts only if its quote really appears in the
   conversation), and an LLM-written chatbot whose answers are guarded by code.
   Works with OpenAI, Google Gemini or a local model through Ollama, and a
-  [benchmark](benchmarks/README.md) shows a local model catching 26 of 27
-  proven breaches (GPT-4o: 25) without any data leaving the machine.
+  [benchmark](benchmarks/README.md) on 65 real conversations shows a local
+  model catching 26-27 of 27 proven breaches in two runs (GPT-4o: 24-25)
+  without any data leaving the machine.
 - **Security engineering:** multi-company data isolation, encrypted secrets,
   SSRF protection on every outbound call, rate limiting, injection-safe
   request templating, and findings mapped to the OWASP Top 10 for LLM
