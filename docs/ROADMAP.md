@@ -58,6 +58,11 @@ itself is secure; a security tool with security holes undermines itself.
 - [x] One-click **live demo**: each visitor gets a private, already-active sandbox
       with the vulnerable sample chatbot connected, a 3-test quick assessment, and
       automatic deletion after 24 h (`DEMO_ENABLED`, `DEMO_CHATBOT_URL`).
+- [x] Plain-language report for non-technical readers (bottom line, business
+      impact, what to fix first, highlighted evidence) and a modern dashboard
+      with light and dark mode.
+- [ ] Landing page explaining the product, with the dashboard and landing
+      translatable (English / Spanish) through one i18n layer.
 - [ ] README: demo GIF, architecture diagram, threat model section.
 - [ ] Short write-up: "I built a tool that attacks AI chatbots — here's what I found."
 
