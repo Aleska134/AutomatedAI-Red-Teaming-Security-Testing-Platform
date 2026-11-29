@@ -120,3 +120,14 @@ def test_run_tests_shows_results_when_the_assessment_finishes(monkeypatch):
     at = _render("tests", [RUN], active_assessment="a-1")
     assert "active_assessment" not in at.session_state
     assert at.session_state["last_manual_test"]["breached_count"] == 1
+
+
+def test_a_running_assessment_offers_cancel(monkeypatch):
+    calls = []
+    monkeypatch.setattr("app.ui.run_tests.api_get",
+                        lambda *a, **k: _FakeResponse(_assessment("running", 1)))
+    monkeypatch.setattr("app.ui.run_tests.api_post", lambda base, path, **k: calls.append(path))
+    at = _render("tests", [RUN], active_assessment="a-1")
+    at.button(key="cancel-assessment").click().run()
+    assert not at.exception
+    assert calls == ["/assessments/a-1/cancel"]

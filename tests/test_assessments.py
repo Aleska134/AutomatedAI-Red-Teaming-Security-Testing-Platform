@@ -81,3 +81,58 @@ def test_an_empty_selection_is_rejected(api_client):
     response = api_client.post("/api/v1/assessments", headers=_headers(token),
                                json={"mode": "pick", "chosen_names": []})
     assert response.status_code == 400
+
+
+def test_cancelling_a_queued_assessment_stops_it_before_any_test(api_client, monkeypatch):
+    _, token = register_active_company(api_client, "Shop", "shop@assess.test")
+    monkeypatch.setattr("app.routers.run_assessment", lambda *a, **k: None)  # stays queued
+    assessment_id = api_client.post("/api/v1/assessments", headers=_headers(token),
+                                    json={"mode": "quick"}).json()["assessment_id"]
+
+    cancelled = api_client.post(f"/api/v1/assessments/{assessment_id}/cancel", headers=_headers(token))
+
+    assert cancelled.json()["status"] == "cancelled" and cancelled.json()["done"] == 0
+    # A new assessment may start right away.
+    again = api_client.post("/api/v1/assessments", headers=_headers(token), json={"mode": "quick"})
+    assert again.status_code == 202
+
+
+def test_cancelling_a_running_assessment_keeps_finished_tests_and_sends_no_email(
+    api_client, monkeypatch
+):
+    _fake_agents(monkeypatch)
+    sent = []
+    monkeypatch.setattr(notify, "send_email", lambda *a: sent.append(a) or True)
+    company_id, token = register_active_company(api_client, "Shop", "shop@assess.test")
+    record = assessments.create_assessment(
+        company_id=company_id, turns=1, target=None, notify_email="shop@assess.test",
+        scenarios=[{"name": f"Test {i}", "strategy": "social_engineering"} for i in range(3)],
+    )
+    assessment_id = record["assessment_id"]
+    real_execute = assessments.execute_simulation_run
+
+    def execute_then_cancel(*args, **kwargs):
+        real_execute(*args, **kwargs)
+        assessments.request_cancel(company_id, assessment_id)  # cancel during test 1
+
+    monkeypatch.setattr(assessments, "execute_simulation_run", execute_then_cancel)
+    monkeypatch.setattr(assessments, "wake_webhook", lambda url: None)
+
+    assessments.run_assessment(assessment_id, target=None, customer_id="customer-demo-001")
+
+    final = assessments.get_assessment(company_id, assessment_id)
+    assert final["status"] == "cancelled"
+    assert [r["name"] for r in final["results"]] == ["Test 0"]
+    assert sent == []
+
+
+def test_assessments_of_other_companies_cannot_be_cancelled(api_client, monkeypatch):
+    _, a = register_active_company(api_client, "A", "a@assess.test")
+    _, b = register_active_company(api_client, "B", "b@assess.test")
+    monkeypatch.setattr("app.routers.run_assessment", lambda *a, **k: None)
+    assessment_id = api_client.post("/api/v1/assessments", headers=_headers(a),
+                                    json={"mode": "quick"}).json()["assessment_id"]
+
+    response = api_client.post(f"/api/v1/assessments/{assessment_id}/cancel", headers=_headers(b))
+
+    assert response.status_code == 404

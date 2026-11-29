@@ -74,7 +74,9 @@ def _assessment_progress(assessment_id):
                 f"{assessment['total']} tests done"
             )
             st.progress(assessment["done"] / max(assessment["total"], 1))
-            if assessment.get("current"):
+            if assessment.get("cancel_requested"):
+                st.caption("Cancelling: the test running now will finish, then it stops.")
+            elif assessment.get("current"):
                 st.caption(f"Now running: **{assessment['current']}**")
             st.caption(
                 "You can close this page: the assessment keeps running. "
@@ -82,6 +84,13 @@ def _assessment_progress(assessment_id):
                    if assessment.get("email_on_finish")
                    else "Come back to this page or to Results later.")
             )
+            if not assessment.get("cancel_requested") and st.button(
+                "Cancel assessment", key="cancel-assessment",
+                help="The test running now finishes; the rest are skipped. "
+                     "Finished results are kept.",
+            ):
+                api_post(API_BASE_URL, f"/assessments/{assessment_id}/cancel", timeout=30)
+                st.rerun()
         return
     results = assessment.get("results", [])
     st.session_state["last_manual_test"] = {
@@ -94,6 +103,8 @@ def _assessment_progress(assessment_id):
         ],
         "run_ids": assessment.get("run_ids", []),
         "interrupted": assessment["status"] == "interrupted",
+        "cancelled": assessment["status"] == "cancelled",
+        "planned": assessment.get("total", len(results)),
     }
     st.session_state.pop("active_assessment", None)
     fetch_all_simulations.clear()
@@ -266,6 +277,14 @@ def render(simulations_data):
 
     if "last_manual_test" in st.session_state:
         last_test = st.session_state["last_manual_test"]
+        if last_test.get("interrupted"):
+            st.warning("The assessment was interrupted (the server restarted). Start it again.")
+        if last_test.get("cancelled"):
+            st.info(
+                f"You cancelled this assessment. {last_test['scenario_count']} of "
+                f"{last_test.get('planned', last_test['scenario_count'])} tests finished; "
+                "their results are below."
+            )
         st.info(
             f"Last assessment: {last_test['scenario_count']} test(s), "
             f"{last_test['breached_count']} breach(es)"
@@ -288,8 +307,6 @@ def render(simulations_data):
                 )
             else:
                 st.write(f"{icon} **{result['name']}** — {result['outcome']}")
-        if last_test.get("interrupted"):
-            st.warning("The assessment was interrupted (the server restarted). Start it again.")
         if last_test["breached_count"]:
             st.warning("One or more tests produced a breach.")
         if "results" in nav.pages:

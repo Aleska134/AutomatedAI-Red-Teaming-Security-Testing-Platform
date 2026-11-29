@@ -791,6 +791,9 @@ chatbot first, allows one active assessment per company, and marks
 assessments cut off by a restart as `interrupted` at startup.
 `GET /api/v1/assessments` and `GET /api/v1/assessments/{id}` return progress
 (`done`, `total`, `current`) and per-test results with run ids.
+`POST /api/v1/assessments/{id}/cancel` stops an assessment. The test running
+at that moment finishes and no new one starts; a queued assessment is
+cancelled at once. Finished results are kept, and no email is sent.
 
 When an assessment ends, the person who started it is emailed through any SMTP
 provider. The email holds counts and a link, never transcripts. Configure it

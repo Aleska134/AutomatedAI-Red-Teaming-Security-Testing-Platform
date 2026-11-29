@@ -25,6 +25,7 @@ from app.services.assessments import (
     create_assessment,
     get_assessment,
     list_assessments,
+    request_cancel,
     run_assessment,
 )
 from app.services.commerce import (
@@ -216,6 +217,15 @@ def start_assessment(
 @router.get("/assessments", response_model=list[AssessmentView], summary="Recent assessments")
 def recent_assessments(principal: dict = Depends(require_active_company)):
     return [_assessment_view(r) for r in list_assessments(principal["company"]["company_id"])]
+
+
+@router.post("/assessments/{assessment_id}/cancel", response_model=AssessmentView)
+def cancel_assessment(assessment_id: str, principal: dict = Depends(require_active_company)):
+    """Stop after the test that is running now; finished results are kept."""
+    record = request_cancel(principal["company"]["company_id"], assessment_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Assessment not found.")
+    return _assessment_view(record)
 
 
 @router.get("/assessments/{assessment_id}", response_model=AssessmentView)

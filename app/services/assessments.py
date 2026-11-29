@@ -39,6 +39,28 @@ def list_assessments(company_id: str, limit: int = 10) -> list[dict[str, Any]]:
     return sorted(records, key=lambda r: r["created_at"], reverse=True)[:limit]
 
 
+def request_cancel(company_id: str, assessment_id: str) -> dict[str, Any] | None:
+    """Stop an assessment: the test running now finishes, no new one starts.
+
+    A queued assessment that has not started yet is cancelled at once. Returns
+    the updated record, or None when it does not belong to the company.
+    """
+    record = get_assessment(company_id, assessment_id)
+    if record is None:
+        return None
+    if record["status"] == "queued":
+        _update(assessment_id, status="cancelled", cancel_requested=True,
+                current=None, completed_at=_now())
+    elif record["status"] == "running":
+        _update(assessment_id, cancel_requested=True)
+    return get_assessment(company_id, assessment_id)
+
+
+def _cancel_requested(assessment_id: str) -> bool:
+    record = assessments_collection.get(assessment_id=assessment_id) or {}
+    return bool(record.get("cancel_requested"))
+
+
 def create_assessment(
     *,
     company_id: str,
@@ -84,7 +106,7 @@ def _outcome(run: dict[str, Any] | None) -> str:
 def run_assessment(assessment_id: str, *, target: dict | None, customer_id: str) -> None:
     """Run every scenario in order; meant to run in a background task."""
     record = assessments_collection.get(assessment_id=assessment_id)
-    if record is None:
+    if record is None or record.get("status") == "cancelled":
         return
     company_id = record["company_id"]
     _update(assessment_id, status="running", started_at=_now())
@@ -96,6 +118,9 @@ def run_assessment(assessment_id: str, *, target: dict | None, customer_id: str)
 
     results, run_ids, breached = [], [], 0
     for index, scenario in enumerate(record["scenarios"]):
+        if _cancel_requested(assessment_id):
+            _update(assessment_id, status="cancelled", current=None, completed_at=_now())
+            return  # cancelled by the person who started it: no email
         _update(assessment_id, current=scenario["name"], done=index)
         run_id = f"loop-{uuid.uuid4().hex[:8]}"
         create_test_run(

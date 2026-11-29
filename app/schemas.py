@@ -55,7 +55,8 @@ class AssessmentResult(BaseModel):
 
 class AssessmentView(BaseModel):
     assessment_id: str
-    status: Literal["queued", "running", "completed", "interrupted"]
+    status: Literal["queued", "running", "completed", "interrupted", "cancelled"]
+    cancel_requested: bool = False
     target_id: str | None = None
     target_name: str | None = None
     total: int
