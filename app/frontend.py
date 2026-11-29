@@ -7,6 +7,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from app.branding import PRODUCT_NAME  # noqa: E402
 from app.frontend_auth import (  # noqa: E402 - needs sys.path tweak above
     current_company,
     current_role,
@@ -17,12 +18,12 @@ from app.frontend_auth import (  # noqa: E402 - needs sys.path tweak above
 )
 from app.ui import guide, home, my_chatbots, nav, results, run_tests  # noqa: E402
 from app.ui.common import API_BASE_URL, fetch_all_simulations  # noqa: E402
-from app.ui.theme import apply_theme  # noqa: E402
+from app.ui.theme import apply_theme, brand_bar  # noqa: E402
 
 # Configure the core Streamlit page parameters
 st.set_page_config(
-    page_title="AI Chatbot Security Testing",
-    page_icon="🛡️",
+    page_title=PRODUCT_NAME,
+    page_icon=":material/shield:",
     layout="wide"
 )
 apply_theme()
@@ -34,17 +35,13 @@ if not is_authenticated():
 
 render_sidebar_profile(API_BASE_URL)
 
-st.markdown(
-    "<div class='brand'>🛡️ <strong>AI Chatbot Security</strong>"
-    "<span>Red-team testing for customer-support bots</span></div>",
-    unsafe_allow_html=True,
-)
+brand_bar()
 
 # A company awaiting approval can sign in but cannot run anything yet; say so
 # instead of letting every action fail.
 if current_role() != "admin" and current_company().get("status") != "active":
     st.info(
-        "⏳ Your company account is waiting for an administrator to approve it. "
+        "Your company account is waiting for an administrator to approve it. "
         "Until then you cannot connect chatbots or run tests. Want to look around "
         "now? Sign out and choose **Try the live demo**."
     )
@@ -71,13 +68,13 @@ def _admin_page():
 # -------------------------------------------------------------------
 nav.pages.clear()
 nav.pages.update(
-    home=st.Page(_page(home), title="Home", icon="🏠", url_path="home", default=True),
-    tests=st.Page(_page(run_tests), title="Run tests", icon="🧪", url_path="tests"),
-    results=st.Page(_page(results), title="Results", icon="📊", url_path="results"),
-    chatbots=st.Page(_page(my_chatbots), title="My chatbots", icon="🤖", url_path="chatbots"),
-    help=st.Page(_page(guide), title="Help", icon="❓", url_path="help"),
+    home=st.Page(_page(home), title="Home", icon=":material/home:", url_path="home", default=True),
+    tests=st.Page(_page(run_tests), title="Run tests", icon=":material/play_circle:", url_path="tests"),
+    results=st.Page(_page(results), title="Results", icon=":material/insights:", url_path="results"),
+    chatbots=st.Page(_page(my_chatbots), title="My chatbots", icon=":material/smart_toy:", url_path="chatbots"),
+    help=st.Page(_page(guide), title="Help", icon=":material/help:", url_path="help"),
 )
 if current_role() == "admin":
-    nav.pages["admin"] = st.Page(_admin_page, title="Admin", icon="🏢", url_path="admin")
+    nav.pages["admin"] = st.Page(_admin_page, title="Admin", icon=":material/admin_panel_settings:", url_path="admin")
 
 st.navigation(list(nav.pages.values())).run()

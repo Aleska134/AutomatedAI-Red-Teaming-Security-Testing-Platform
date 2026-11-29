@@ -34,6 +34,10 @@ DEMO_ENABLED = _env_flag("DEMO_ENABLED")
 DEMO_CHATBOT_URL = os.getenv("DEMO_CHATBOT_URL", "").strip()
 DEMO_CHATBOT_TOKEN = os.getenv("DEMO_CHATBOT_TOKEN", "").strip() or None
 DEMO_TTL_HOURS = 24
+# Abuse and cost guard: assessments per demo sandbox, and for all demos
+# together, per UTC day.
+DEMO_DAILY_ASSESSMENTS = int(os.getenv("DEMO_DAILY_ASSESSMENTS", "3"))
+DEMO_GLOBAL_DAILY_ASSESSMENTS = int(os.getenv("DEMO_GLOBAL_DAILY_ASSESSMENTS", "100"))
 DEMO_EMAIL_DOMAIN = "demo.invalid"
 
 def _now() -> datetime:
@@ -101,3 +105,22 @@ def create_demo_company() -> str:
     )
     _register_demo_chatbot(company_id)
     return email
+
+
+def _today_start() -> str:
+    return _now().replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+
+
+def demo_quota(company_id: str) -> dict:
+    """How many demo assessments this sandbox, and all demos, have left today."""
+    since = _today_start()
+    demo_ids = {c["company_id"] for c in companies_collection.all() if c.get("is_demo")}
+    today = [a for a in assessments_collection.all()
+             if a.get("company_id") in demo_ids and str(a.get("created_at", "")) >= since]
+    used = sum(1 for a in today if a["company_id"] == company_id)
+    return {
+        "limit": DEMO_DAILY_ASSESSMENTS,
+        "used": used,
+        "remaining": max(0, DEMO_DAILY_ASSESSMENTS - used),
+        "global_remaining": max(0, DEMO_GLOBAL_DAILY_ASSESSMENTS - len(today)),
+    }

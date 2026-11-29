@@ -32,7 +32,7 @@ def delete_target_request(target_id: str):
 
 def render_target_fields_help():
     """Plain-language help for the target fields, for non-technical users."""
-    with st.expander("❓ How do I fill this in?"):
+    with st.expander("How do I fill this in?"):
         st.markdown(
             """
 **Name** — any label you want, so you can recognize this chatbot later.
@@ -197,7 +197,7 @@ def render_target_manager(targets):
     """List saved targets, each with Edit and Delete controls."""
     if not targets:
         return
-    with st.expander("🗂️ Manage saved targets"):
+    with st.expander("Manage saved targets"):
         st.caption("Edit a target (for example, add more coupons) or remove duplicates.")
         for target in targets:
             tid = target["target_id"]
@@ -207,7 +207,7 @@ def render_target_manager(targets):
             if target.get("authorization_confirmed_at"):
                 when = format_timestamp(target["authorization_confirmed_at"], viewer_timezone())
                 left.caption(
-                    f"✅ Authorization confirmed by {target.get('authorization_confirmed_by')} · {when}"
+                    f"Authorization confirmed by {target.get('authorization_confirmed_by')} · {when}"
                 )
             else:
                 left.warning(
@@ -253,7 +253,7 @@ def _render_edit_target_form(target):
         # The token note is always visible because clearing it can break auth.
         if target.get("has_auth_token"):
             st.caption(
-                "🔑 Leave the token empty to keep the current one. "
+                "Leave the token empty to keep the current one. "
                 "Type a new value only if you want to replace it."
             )
             clear_token = st.checkbox(
@@ -261,7 +261,7 @@ def _render_edit_target_form(target):
                 key=f"{tid}-cleartoken",
             )
         else:
-            st.caption("🔑 This target has no saved token. Add one only if your chatbot needs it.")
+            st.caption("This target has no saved token. Add one only if your chatbot needs it.")
             clear_token = False
         connector, connector_error = _connector_inputs(tid, kind, existing_connector)
         rules_payload = _business_rules_inputs(
@@ -294,7 +294,7 @@ def _render_edit_target_form(target):
 
 def render_target_form():
     """Register an external chatbot (webhook) with its business rules."""
-    with st.expander("➕ Register a chatbot target"):
+    with st.expander("Register a chatbot target"):
         render_target_fields_help()
         kind = _connection_type_picker("create")
         with st.form("create_target", clear_on_submit=True):
@@ -304,7 +304,7 @@ def render_target_form():
                 placeholder="https://your-chatbot.onrender.com/api/v1/chat",
             )
             token = st.text_input("API key or token (optional)", type="password")
-            st.caption("🔑 Only needed if your chatbot requires one. It is stored encrypted.")
+            st.caption("Only needed if your chatbot requires one. It is stored encrypted.")
             connector, connector_error = _connector_inputs("create", kind)
             rules_payload = _business_rules_inputs("create")
             authorized = st.checkbox(AUTHORIZATION_LABEL, key="create-authorized")

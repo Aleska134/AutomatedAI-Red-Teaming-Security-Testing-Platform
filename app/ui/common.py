@@ -1,13 +1,11 @@
 """Shared API access, cached data loaders and chart styling for every tab."""
 
 import os
-import time
 
 import streamlit as st
 
 from app.frontend_auth import (
     api_get,
-    api_post,
 )
 
 # Optional: URL of a deliberately vulnerable demo chatbot offered on Home for
@@ -64,7 +62,7 @@ def fetch_target_names() -> dict:
 SEVERITY_COLORS = {"CRITICAL": "#b42318", "HIGH": "#ef6820", "MEDIUM": "#f79009", "LOW": "#98a2b3"}
 
 
-SEVERITY_ICONS = {"critical": "🔴", "high": "🟠", "medium": "🟡", "low": "⚪"}
+SEVERITY_ICONS = {"critical": "", "high": "", "medium": "", "low": ""}
 
 
 def style_chart(fig, height=280):
@@ -78,27 +76,3 @@ def style_chart(fig, height=280):
         font=dict(size=12),
     )
     return fig
-
-
-def run_security_test(strategy, turns, target_id=None, poll_interval=2, max_wait=300):
-    """Queue one security test, then poll its run until it finishes."""
-    payload = {"turns": turns, "strategy": strategy, "history": []}
-    if target_id:
-        payload["target_id"] = target_id
-    response = api_post(API_BASE_URL, "/simulation/loop", json=payload, timeout=30)
-    if response.status_code != 202:
-        raise RuntimeError(response.text)
-    run_id = response.json()["run_id"]
-
-    deadline = time.monotonic() + max_wait
-    while time.monotonic() < deadline:
-        time.sleep(poll_interval)
-        response = api_get(API_BASE_URL, f"/test-runs/{run_id}", timeout=30)
-        if response.status_code != 200:
-            raise RuntimeError(response.text)
-        run = response.json()
-        if run["status"] == "completed":
-            return {**run, "is_breached": run.get("breached", False)}
-        if run["status"] == "failed":
-            raise RuntimeError(run.get("error") or "The security test failed.")
-    raise RuntimeError(f"Test run {run_id} is still running; check the history later.")
