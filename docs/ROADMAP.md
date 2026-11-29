@@ -1,6 +1,6 @@
 # Roadmap
 
-Strategy: **secure → credible → sellable.** No new features until the platform
+Strategy: **secure → credible → useful.** No new features until the platform
 itself is secure; a security tool with security holes undermines itself.
 
 ## Phase 1 — Close security gaps ✅
@@ -61,8 +61,11 @@ itself is secure; a security tool with security holes undermines itself.
 - [x] Plain-language report for non-technical readers (bottom line, business
       impact, what to fix first, highlighted evidence) and a modern dashboard
       with light and dark mode.
-- [ ] Landing page explaining the product, with the dashboard and landing
-      translatable (English / Spanish) through one i18n layer.
+- [x] Landing page explaining the product, in English with a Spanish version
+      ([chatbot-security-landing](https://github.com/Aleska134/chatbot-security-landing)),
+      with a downloadable sample report.
+- [x] Every demo starts with a real example assessment; a history people can
+      follow; a two-page executive summary in the style of an audit report.
 - [ ] README: demo GIF, architecture diagram, threat model section.
 - [ ] Short write-up: "I built a tool that attacks AI chatbots — here's what I found."
 
@@ -75,14 +78,14 @@ with exact evidence and reports a manager understands.
 
 - [x] **Universal connector:** standard, OpenAI-compatible and custom JSON
       APIs, session-keeping bots, any auth header, and a *Test connection* button.
-- [ ] Background assessments: start, close the tab, get an email or Slack
-      message when the report is ready (the page no longer blocks).
-- [ ] Always-on hosting (paid Render instance or a keep-warm ping) so the
-      first impression never waits 60 s.
+- [x] Background assessments: start, close the tab, get an email when the
+      report is ready, or cancel.
+- [ ] Slack notification as an alternative to email.
+- [ ] Always-on hosting so the first visit never waits for a sleeping server.
 - [ ] Platform connectors: Intercom, Zendesk, Botpress, Voiceflow, and
       testing a website chat widget directly.
 
-## Phase 6 — Why companies pay (and keep paying)
+## Phase 6 — Continuous assurance
 
 - [ ] **Re-test a finding** with one click, and compare two assessments
       ("this release is worse than the last one").
@@ -105,11 +108,3 @@ with exact evidence and reports a manager understands.
 - [ ] Cost controls: token budget per assessment, model choice, bring your own key.
 - [ ] Privacy: see [PRIVACY.md](PRIVACY.md). Data export and account deletion
       are done; policy pages, DPA, run retention and PII masking come next.
-
-## Phase 8 — Commercialization
-
-- [ ] Validate demand first: talk to 5–10 companies that ship support chatbots.
-- [ ] Free scan on the landing page as a lead magnet (paste your chatbot URL,
-      get a 3-attack report).
-- [ ] Plans and Stripe billing (per assessment and monthly monitoring).
-- [ ] Case study: the weak vs hardened reference chatbot.

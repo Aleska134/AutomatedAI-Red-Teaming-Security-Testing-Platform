@@ -99,7 +99,7 @@ deployment. It shows:
   applications.
 - **Product thinking:** a one-click demo, reports written for non-technical
   readers, light and dark mode, background jobs with email notifications, and
-  a [business roadmap](docs/ROADMAP.md).
+  a [product roadmap](docs/ROADMAP.md).
 - **Privacy by design:** no trackers or third-party requests, data export and
   account deletion, and a documented data inventory ([PRIVACY.md](docs/PRIVACY.md)).
 - **Quality:** 680+ automated tests on the platform and 105 on the reference
