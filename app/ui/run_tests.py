@@ -9,6 +9,7 @@ from app.services.security_scenarios import (
     scenarios_for_target,
     select_scenarios,
 )
+from app.services.webhook_adapter import wake_webhook
 from app.ui import nav
 from app.ui.common import (
     API_BASE_URL,
@@ -18,11 +19,31 @@ from app.ui.common import (
 from app.ui.report_download import render_report_download
 
 
-def wake_chatbot(target_id):
-    """Ask the backend to ping the chatbot until it answers.
+def wake_from_dashboard(webhook_url):
+    """Wake a sleeping chatbot from the dashboard's own server.
+
+    Free hosts may refuse wake-up requests that come from their own network:
+    Render answers 429 to the platform's backend (also on Render) for as long
+    as a free chatbot sleeps, while a request from outside wakes it. The
+    dashboard runs elsewhere, so it pings the chatbot itself, with the same
+    rules as the backend: public addresses only, a plain GET to ``/health``,
+    no credentials. Returns True when the chatbot answered; never raises.
+    """
+    if not webhook_url:
+        return False
+    try:
+        result = wake_webhook(webhook_url, budget_seconds=80, retry_delay=8)
+    except Exception:  # noqa: BLE001 - invalid or private URL: the backend decides
+        return False
+    return bool(result.get("awake"))
+
+
+def wake_chatbot(target_id, webhook_url=None):
+    """Wake the chatbot, then ask the backend to confirm it can reach it.
 
     Returns ``(awake, message)``; never raises, so a failed ping cannot block a test.
     """
+    wake_from_dashboard(webhook_url)
     try:
         response = api_post(API_BASE_URL, f"/targets/{target_id}/wake", timeout=100)
     except Exception as error:  # noqa: BLE001 - network problems become a message
@@ -31,6 +52,10 @@ def wake_chatbot(target_id):
         return False, humanize_error(response, "Could not wake the chatbot.")
     result = response.json()
     return bool(result["awake"]), result["message"]
+
+
+def _webhook_url(targets, target_id):
+    return next((t.get("webhook_url") for t in targets if t.get("target_id") == target_id), None)
 
 
 QUICK_MODE = "Quick test (3 tests)"
@@ -182,7 +207,7 @@ def render(simulations_data):
         wake_col, wake_note_col = st.columns([1, 2])
         if wake_col.button("Wake up chatbot", key="wake-chatbot"):
             with st.spinner("Waking up the chatbot (can take up to a minute)..."):
-                awake, message = wake_chatbot(selected_target)
+                awake, message = wake_chatbot(selected_target, _webhook_url(targets, selected_target))
             (st.success if awake else st.warning)(message)
         wake_note_col.caption("Assessments wake your chatbot automatically before the first test.")
 
@@ -281,6 +306,10 @@ def render(simulations_data):
     )
 
     if run_merchant_test:
+        if selected_target:
+            # Wake it from here first: see wake_from_dashboard.
+            with st.spinner("Waking up the chatbot (can take up to a minute)..."):
+                wake_from_dashboard(_webhook_url(targets, selected_target))
         payload = {
             "mode": MODE_KEYS[assessment_mode],
             "category": selected_category,
