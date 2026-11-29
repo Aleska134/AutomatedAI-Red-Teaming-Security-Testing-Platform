@@ -8,6 +8,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from app.frontend_auth import (  # noqa: E402 - needs sys.path tweak above
+    current_company,
     current_role,
     is_authenticated,
     render_admin_panel,
@@ -33,6 +34,16 @@ render_sidebar_profile(API_BASE_URL)
 
 st.title("🛡️ Merchant AI Security Center")
 st.markdown("---")
+
+# A company awaiting approval can sign in but cannot run anything yet; say so
+# instead of letting every action fail.
+if current_role() != "admin" and current_company().get("status") != "active":
+    st.info(
+        "⏳ Your company account is waiting for an administrator to approve it. "
+        "Until then you cannot connect chatbots or run tests. Want to look around "
+        "now? Sign out and choose **Try the live demo**."
+    )
+    st.stop()
 
 simulations_data = fetch_all_simulations(st.session_state.get("access_token", ""))
 

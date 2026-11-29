@@ -1,4 +1,4 @@
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Optional
 
 from pydantic import BaseModel, Field, StrictBool
 
@@ -107,6 +107,13 @@ class CompanyView(BaseModel):
     name: str
     status: str
     created_at: str
+    is_demo: bool = False
+    demo_expires_at: Optional[str] = None
+
+
+class DemoStatus(BaseModel):
+    enabled: bool
+    has_sample_chatbot: bool
 
 
 class AuthResponse(BaseModel):

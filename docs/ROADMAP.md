@@ -54,9 +54,10 @@ itself is secure; a security tool with security holes undermines itself.
 
 - [ ] Defender tool-calling through the provider layer (Gemini support), moved
       from Phase 3. See [DEVELOPMENT.md](DEVELOPMENT.md#next-step-gemini-tool-calling).
-- [ ] Deploy on **Heroku** (GitHub Student Pack credits) + **Neon** Postgres (free
-      tier) with a public demo account and sample data. See
-      [deployment notes](RECOMMENDATIONS.md#deployment-heroku--neon).
+- [x] Deploy: Streamlit Community Cloud (dashboard) + Render (API) + Neon Postgres.
+- [x] One-click **live demo**: each visitor gets a private, already-active sandbox
+      with the vulnerable sample chatbot connected, a 3-test quick assessment, and
+      automatic deletion after 24 h (`DEMO_ENABLED`, `DEMO_CHATBOT_URL`).
 - [ ] README: demo GIF, architecture diagram, threat model section.
 - [ ] Short write-up: "I built a tool that attacks AI chatbots — here's what I found."
 

@@ -9,6 +9,7 @@ from app.auth.dependencies import (
     require_admin,
 )
 from app.auth.rate_limit import (
+    demo_limiter,
     forgot_password_limiter,
     login_limiter,
     register_limiter,
@@ -19,6 +20,7 @@ from app.schemas import (
     ChangePasswordRequest,
     CompanyStatusUpdate,
     CompanyView,
+    DemoStatus,
     ForgotPasswordRequest,
     ForgotPasswordResponse,
     LoginRequest,
@@ -31,6 +33,7 @@ from app.schemas import (
     WakeResponse,
     WebhookTestResponse,
 )
+from app.services import demo
 from app.services.accounts import (
     AccountError,
     AuthenticationError,
@@ -74,12 +77,18 @@ def _auth_response(user: dict, company: dict) -> AuthResponse:
     return AuthResponse(
         access_token=token,
         role=user["role"],
-        company=CompanyView(
-            company_id=company["company_id"],
-            name=company["name"],
-            status=company["status"],
-            created_at=company["created_at"],
-        ),
+        company=_company_view(company),
+    )
+
+
+def _company_view(company: dict) -> CompanyView:
+    return CompanyView(
+        company_id=company["company_id"],
+        name=company["name"],
+        status=company["status"],
+        created_at=company["created_at"],
+        is_demo=bool(company.get("is_demo")),
+        demo_expires_at=company.get("demo_expires_at"),
     )
 
 
@@ -117,15 +126,33 @@ def login(payload: LoginRequest):
     return _auth_response(result["user"], result["company"])
 
 
+@router.get("/auth/demo", response_model=DemoStatus)
+def demo_status():
+    """Whether one-click demo sandboxes are offered (no authentication)."""
+    return DemoStatus(
+        enabled=demo.DEMO_ENABLED, has_sample_chatbot=bool(demo.DEMO_CHATBOT_URL)
+    )
+
+
+@router.post(
+    "/auth/demo",
+    response_model=AuthResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(demo_limiter)],
+)
+def start_demo():
+    """Create an active, throwaway sandbox company and sign the visitor in."""
+    if not demo.DEMO_ENABLED:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="The demo is not available."
+        )
+    user = get_user_by_email(demo.create_demo_company())
+    return _auth_response(user, get_company(user["company_id"]))
+
+
 @router.get("/auth/me", response_model=CompanyView)
 def whoami(principal: dict = Depends(get_current_principal)):
-    company = principal["company"]
-    return CompanyView(
-        company_id=company["company_id"],
-        name=company["name"],
-        status=company["status"],
-        created_at=company["created_at"],
-    )
+    return _company_view(principal["company"])
 
 
 @router.post("/auth/change-password", response_model=SimpleMessage)
@@ -286,10 +313,10 @@ def delete_company_target(
 @router.post("/targets/{target_id}/wake", response_model=WakeResponse)
 def wake_company_target(
     target_id: str,
-    principal: dict = Depends(require_admin),
+    principal: dict = Depends(require_active_company),
 ):
-    """Administrators only: ping one of their own targets until it answers, so a
-    sleeping free-tier chatbot is up before a test starts."""
+    """Ping one of the company's own targets until it answers, so a sleeping
+    free-tier chatbot is up before a test starts."""
     target = get_target(principal["company"]["company_id"], target_id)
     if target is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target not found.")

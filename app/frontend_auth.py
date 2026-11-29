@@ -129,6 +129,10 @@ def current_company() -> dict:
     return st.session_state.get("company", {})
 
 
+def is_demo() -> bool:
+    return bool(current_company().get("is_demo"))
+
+
 def logout() -> None:
     for key in ("access_token", "role", "company"):
         st.session_state.pop(key, None)
@@ -236,12 +240,55 @@ def _forgot_password_form(api_base_url: str) -> None:
             st.error(humanize_error(response, "Reset failed."))
 
 
+@st.cache_data(ttl=300, show_spinner=False)
+def _demo_available(api_base_url: str) -> bool:
+    """Ask the API whether one-click demo sandboxes are offered."""
+    try:
+        response = requests.get(f"{api_base_url}/auth/demo", timeout=60)
+        return response.status_code == 200 and response.json().get("enabled", False)
+    except Exception:  # noqa: BLE001 - an unreachable API just hides the button
+        return False
+
+
+def _start_demo(api_base_url: str) -> None:
+    with st.spinner("Preparing your demo shop (up to a minute if the server was asleep)..."):
+        try:
+            response = requests.post(f"{api_base_url}/auth/demo", timeout=90)
+        except Exception as error:  # noqa: BLE001
+            st.error(f"Could not reach the server: {error}")
+            return
+    if response.status_code == 201:
+        _store_session(response.json())
+        st.rerun()
+    else:
+        st.error(humanize_error(response, "Could not start the demo. Please try again."))
+
+
+def _demo_card(api_base_url: str) -> None:
+    with st.container(border=True):
+        st.markdown("#### 👀 Just looking? Try it without an account")
+        st.caption(
+            "Get your own private demo shop with an intentionally vulnerable chatbot "
+            "already connected. Run an attack and see the findings in about a minute. "
+            "Everything is deleted after 24 hours."
+        )
+        if st.button("🚀 Try the live demo", type="primary", width="stretch", key="start-demo"):
+            _start_demo(api_base_url)
+
+
 def render_auth_gate(api_base_url: str) -> None:
     """Render the signed-out screen and stop the app until authenticated."""
     st.title("🛡️ Merchant AI Security Center")
-    st.caption("Sign in to run automated AI red-teaming tests against your chatbot.")
+    st.caption(
+        "Automated red teaming for AI customer-support chatbots: an attacker agent "
+        "probes your bot for prompt injection, data leaks and business-rule abuse, "
+        "and every finding comes with evidence and a fix."
+    )
     _, center, _ = st.columns([1, 2, 1])
     with center:
+        if _demo_available(api_base_url):
+            _demo_card(api_base_url)
+            st.markdown("##### Or use your company account")
         sign_in, create, recover = st.tabs(["Sign in", "Create account", "Forgot password"])
         with sign_in:
             _login_form(api_base_url)
@@ -258,6 +305,12 @@ def render_sidebar_profile(api_base_url: str) -> None:
     with st.sidebar:
         st.markdown("### 👤 Profile")
         st.write(f"**{company.get('name', 'Company')}**")
+        if is_demo():
+            st.caption("Demo sandbox · deleted 24 h after it was created")
+            if st.button("Leave demo", width="stretch"):
+                logout()
+                st.rerun()
+            return
         status = company.get("status", "unknown")
         st.caption(f"Status: {status} · Role: {current_role()}")
 

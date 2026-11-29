@@ -194,15 +194,33 @@ def test_admin_can_wake_their_target(api_client, admin_token, monkeypatch):
     assert response.json()["awake"] is True and seen["url"] == URL
 
 
-def test_regular_companies_cannot_wake_chatbots(api_client, monkeypatch):
+def test_regular_companies_can_wake_their_own_chatbots(api_client, monkeypatch):
     called = []
-    monkeypatch.setattr("app.auth.router.wake_webhook", lambda url: called.append(url))
+
+    def fake_wake(url):
+        called.append(url)
+        return {"awake": True, "attempts": 1, "status_code": 200, "seconds": 0.1, "message": "Awake."}
+
+    monkeypatch.setattr("app.auth.router.wake_webhook", fake_wake)
     _, token = register_active_company(api_client, "Shop", "shop@wake.test")
     target_id = _create(api_client, token)
 
     response = api_client.post(f"/api/v1/targets/{target_id}/wake", headers=_auth(token))
 
-    assert response.status_code == 403
+    assert response.status_code == 200
+    assert called == [URL]
+
+
+def test_companies_cannot_wake_another_companys_chatbot(api_client, monkeypatch):
+    called = []
+    monkeypatch.setattr("app.auth.router.wake_webhook", lambda url: called.append(url))
+    _, owner = register_active_company(api_client, "Owner", "owner@wake.test")
+    _, other = register_active_company(api_client, "Other", "other@wake.test")
+    target_id = _create(api_client, owner)
+
+    response = api_client.post(f"/api/v1/targets/{target_id}/wake", headers=_auth(other))
+
+    assert response.status_code == 404
     assert called == []
 
 

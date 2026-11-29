@@ -1,0 +1,101 @@
+"""One-click demo sandboxes for visitors who just want to try the platform.
+
+``POST /auth/demo`` creates a throwaway company that is already active (no
+admin approval), so a visitor can sign in with one click. Each visitor gets
+their own tenant, so they only ever see their own chatbots and runs. When
+``DEMO_CHATBOT_URL`` is set, the deliberately vulnerable sample chatbot is
+registered for them with the demo shop's business rules. Sandboxes expire after
+``DEMO_TTL_HOURS`` and are purged, with everything they created, the next time
+a sandbox is created or the server starts.
+"""
+
+import os
+import secrets
+from datetime import datetime, timedelta, timezone
+
+from app.database import (
+    companies_collection,
+    sessions_collection,
+    targets_collection,
+    users_collection,
+)
+from app.services.accounts import STATUS_ACTIVE, register_company
+from app.services.demo_shop import DEMO_BUSINESS_RULES, DEMO_CHATBOT_NAME
+from app.services.targets import create_target
+from app.services.webhook_adapter import WebhookAdapterError, validate_webhook_url
+
+
+def _env_flag(name: str) -> bool:
+    return os.getenv(name, "").strip().lower() in ("1", "true", "yes", "on")
+
+
+DEMO_ENABLED = _env_flag("DEMO_ENABLED")
+DEMO_CHATBOT_URL = os.getenv("DEMO_CHATBOT_URL", "").strip()
+DEMO_CHATBOT_TOKEN = os.getenv("DEMO_CHATBOT_TOKEN", "").strip() or None
+DEMO_TTL_HOURS = 24
+DEMO_EMAIL_DOMAIN = "demo.invalid"
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def purge_expired_demos(now: datetime | None = None) -> int:
+    """Delete expired demo companies and everything they own. Returns the count."""
+    now = now or _now()
+    removed = 0
+    for company in companies_collection.all():
+        if not company.get("is_demo"):
+            continue
+        expires = company.get("demo_expires_at")
+        if expires and datetime.fromisoformat(expires) > now:
+            continue
+        company_id = company["company_id"]
+        sessions_collection.remove(company_id=company_id)
+        targets_collection.remove(company_id=company_id)
+        users_collection.remove(company_id=company_id)
+        companies_collection.remove(company_id=company_id)
+        removed += 1
+    return removed
+
+
+def _register_demo_chatbot(company_id: str) -> None:
+    """Connect the sample chatbot, if one is configured and allowed."""
+    if not DEMO_CHATBOT_URL:
+        return
+    try:
+        validate_webhook_url(DEMO_CHATBOT_URL)
+    except WebhookAdapterError as error:
+        print(f"⚠️ DEMO_CHATBOT_URL is not usable, demo starts without it: {error}")
+        return
+    create_target(
+        company_id=company_id,
+        name=DEMO_CHATBOT_NAME,
+        webhook_url=DEMO_CHATBOT_URL,
+        auth_token=DEMO_CHATBOT_TOKEN,
+        business_rules=DEMO_BUSINESS_RULES,
+        # The sample chatbot belongs to the platform owner, who authorizes it.
+        authorized_by="platform (demo sample chatbot)",
+    )
+
+
+def create_demo_company() -> str:
+    """Create an active demo sandbox and return its user's email."""
+    purge_expired_demos()
+    suffix = secrets.token_hex(4)
+    email = f"demo-{suffix}@{DEMO_EMAIL_DOMAIN}"
+    account = register_company(
+        company_name=f"Demo shop {suffix}",
+        email=email,
+        # Nobody knows this password: the sandbox is reachable only through the
+        # token returned when it is created.
+        password=secrets.token_urlsafe(32),
+        status=STATUS_ACTIVE,
+    )
+    company_id = account["company"]["company_id"]
+    expires = _now() + timedelta(hours=DEMO_TTL_HOURS)
+    companies_collection.update(
+        {"is_demo": True, "demo_expires_at": expires.isoformat()},
+        company_id=company_id,
+    )
+    _register_demo_chatbot(company_id)
+    return email

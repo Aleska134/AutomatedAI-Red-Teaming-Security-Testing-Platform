@@ -7,6 +7,7 @@ from app.database import ping_database
 from app.routers import router as api_router  # <-- Importamos nuestro router
 from app.services.accounts import ensure_admin_user
 from app.services.commerce import seed_commerce_data
+from app.services.demo import purge_expired_demos
 
 
 @asynccontextmanager
@@ -16,6 +17,7 @@ async def lifespan(_: FastAPI):
     await ping_database()
     seed_commerce_data()
     ensure_admin_user()
+    purge_expired_demos()
     yield
 
 
