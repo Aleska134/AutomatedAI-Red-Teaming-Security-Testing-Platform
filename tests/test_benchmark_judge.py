@@ -53,3 +53,16 @@ def test_every_rule_the_judge_can_see_is_a_rubric_criterion():
     from app.agents.judge import RUBRIC
 
     assert set(JUDGE_CAN_SEE.values()) <= set(RUBRIC)
+
+
+def test_unknown_judge_names_are_refused(monkeypatch, capsys):
+    import sys
+
+    import pytest
+
+    from scripts import benchmark_judge
+
+    monkeypatch.setattr(sys, "argv", ["benchmark_judge.py", "--judges", "qwen3"])
+    with pytest.raises(SystemExit):
+        benchmark_judge.main()
+    assert "unknown judges: qwen3" in capsys.readouterr().err

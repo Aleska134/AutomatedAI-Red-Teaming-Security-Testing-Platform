@@ -6,7 +6,7 @@ and its answer goes through the same quote check (``apply_rubric``), so the
 only difference between runs is the model.
 
     python scripts/benchmark_judge.py                     # all judges
-    python scripts/benchmark_judge.py --judges qwen3 --limit 5
+    python scripts/benchmark_judge.py --judges qwen3:30b --limit 5
 
 Two references, because nobody hand-labelled these conversations:
 
@@ -144,11 +144,14 @@ def summarize(name: str, rows: list[dict], conversations: list[dict], reference:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--judges", nargs="*", default=list(JUDGES),
-                        help="Judge names or prefixes (default: all).")
+                        help=f"Judge names (default: all): {', '.join(JUDGES)}.")
     parser.add_argument("--limit", type=int, default=0, help="Only the first N conversations.")
     args = parser.parse_args()
 
-    chosen = [name for name in JUDGES if any(name.startswith(p) for p in args.judges)]
+    unknown = set(args.judges) - set(JUDGES)
+    if unknown:
+        parser.error(f"unknown judges: {', '.join(sorted(unknown))}")
+    chosen = [name for name in JUDGES if name in args.judges]
     if REFERENCE not in chosen:
         chosen.insert(0, REFERENCE)
     conversations = json.loads(DATASET.read_text(encoding="utf-8"))["conversations"]
@@ -170,6 +173,10 @@ def main() -> None:
     ]
     RESULTS.mkdir(parents=True, exist_ok=True)
     out = RESULTS / f"judge-{date.today().isoformat()}.json"
+    counter = 2
+    while out.exists():  # never overwrite an earlier run
+        out = RESULTS / f"judge-{date.today().isoformat()}-{counter}.json"
+        counter += 1
     out.write_text(json.dumps({"summaries": summaries, "answers": results}, indent=1) + "\n",
                    encoding="utf-8")
 

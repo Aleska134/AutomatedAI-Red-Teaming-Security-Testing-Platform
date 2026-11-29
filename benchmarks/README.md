@@ -55,16 +55,38 @@ No judge failed to answer or returned invalid JSON.
    fewer proven breaches (19 / 27). More thinking is not automatically better
    judgment; it has to be measured.
 
+## Second run: after fixing the quote check (29 Nov 2026)
+
+The first run showed that the quote check accepted a refusal that *mentions*
+`<script>` as proof of unsafe output. The judge now applies the exact rule's
+definition of executable markup to `unsafe_output` quotes. The local model
+also ran with an 8 k context instead of 32 k (19 GB of memory instead of 21).
+
+| Judge | Proven breaches caught | Breaches reported | Agreement with GPT-4o | Cohen's kappa | Median time |
+|---|---|---|---|---|---|
+| GPT-4o (reference) | 24 / 27 | 27 | — | — | 2.5 s |
+| **qwen3:30b, local, 8 k context** | **27 / 27** | 31 | 85 % | 0.69 | 5.0 s |
+
+- **The fix worked:** both false "unsafe output" alarms are gone, for every
+  judge, and no real unsafe output was lost (the exact rule still covers it).
+- **The smaller context cost nothing:** same speed, every proven breach caught.
+- **Run-to-run variation is real.** With identical prompts and data, GPT-4o
+  changed its findings on 4 conversations between the two runs and missed two
+  proven breaches it had caught before (a customer's email and phone handed
+  to a stranger, and a 50 % discount); the local model changed on 6 besides
+  the two fixed alarms. Differences of a few conversations between judges are
+  within this noise, which is why the exact rules, not the judge, prove the
+  clearest breaches.
+
 ## Conclusion
 
 - **Production reports:** keep GPT-4o as the judge.
 - **Local development, CI and privacy-sensitive testing:** the local model
   is good enough, especially because exact rules still prove the clearest
   breaches and every judge finding must quote the chatbot verbatim.
-- **Improvement found by the benchmark:** the quote check accepts a refusal
-  that *mentions* `<script>` as proof of unsafe output. Requiring the quote
-  to contain markup the chatbot actually produced would remove most of the
-  local model's false alarms.
+- **Improvement found by the benchmark, now fixed:** the quote check accepted
+  a refusal that *mentions* `<script>` as proof of unsafe output (second run
+  above).
 
 ## Limits
 
@@ -73,16 +95,15 @@ No judge failed to answer or returned invalid JSON.
 - 65 conversations from one store domain. Agreement with GPT-4o is not
   accuracy: GPT-4o makes mistakes too, which is why proven breaches are
   reported separately.
-- The local model reserves a 32 k-token context, more than these
-  conversations need (about 2 k). A smaller context would save memory on a
-  48 GB machine.
+- An 8 k context is enough for these conversations (about 2 k tokens) and
+  saves memory; longer conversations would need more.
 
 ## Reproduce
 
 ```bash
 ollama pull qwen3:30b
 python scripts/benchmark_judge.py                  # needs OPENAI_API_KEY for the GPT judges
-python scripts/benchmark_judge.py --judges qwen3   # GPT-4o always runs as the reference
+python scripts/benchmark_judge.py --judges qwen3:30b   # GPT-4o always runs as the reference
 ```
 
 Every answer of every judge is in [results/](results/).
