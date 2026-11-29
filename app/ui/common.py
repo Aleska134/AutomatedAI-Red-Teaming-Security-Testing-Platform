@@ -45,7 +45,11 @@ def viewer_timezone():
 
 
 def fetch_targets():
-    response = api_get(API_BASE_URL, "/targets", timeout=30)
+    """Saved chatbots, or [] while the API is unreachable (asleep or down)."""
+    try:
+        response = api_get(API_BASE_URL, "/targets", timeout=30)
+    except Exception:  # noqa: BLE001 - a page must render even without the API
+        return []
     return response.json() if response.status_code == 200 else []
 
 
