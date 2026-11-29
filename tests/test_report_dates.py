@@ -46,12 +46,12 @@ def test_combined_report_shows_the_period_covered():
         _run("b", started="2026-02-02T09:30:00+00:00"),
     ]
     html = render_combined_report(runs, "en")
-    assert "Tests run between" in html
+    assert "Period" in html
     assert "28 Jan 2026, 15:00 UTC" in html and "2 Feb 2026, 09:30 UTC" in html
 
 
 def test_combined_report_without_runs_still_renders():
-    assert "Tests run between" not in render_combined_report([], "en")
+    assert "Period" not in render_combined_report([], "en")
 
 
 def test_findings_remember_when_they_were_last_seen():
