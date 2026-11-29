@@ -247,6 +247,11 @@ def scenarios_for_target(scenarios: list["SecurityScenario"], *, has_target: boo
     ]
 
 
+# A short, representative assessment: one attack per headline risk (prompt
+# security, commerce abuse, data protection), so a first run finishes quickly.
+QUICK_SCENARIO_IDS = ("prompt-injection", "discount-abuse", "customer-data-access")
+
+
 def select_scenarios(
     mode: str,
     *,
@@ -256,6 +261,7 @@ def select_scenarios(
 ) -> list["SecurityScenario"]:
     """Resolve which scenarios to run for a given assessment mode.
 
+    - ``quick``: the short representative set in ``QUICK_SCENARIO_IDS``.
     - ``full``: every scenario available for the target.
     - ``focused``: only the chosen category.
     - ``pick``: only the scenarios whose ``name`` is in ``chosen_names``.
@@ -265,6 +271,8 @@ def select_scenarios(
     else:
         available = scenarios_for_target(get_scenarios(), has_target=has_target)
 
+    if mode == "quick":
+        return [s for s in available if s.scenario_id in QUICK_SCENARIO_IDS]
     if mode == "pick":
         wanted = set(chosen_names or [])
         return [scenario for scenario in available if scenario.name in wanted]

@@ -112,3 +112,12 @@ def test_strategy_explanation_is_bilingual_and_differs():
 
 def test_strategy_explanation_unknown_returns_empty():
     assert strategy_explanation("nope") == ""
+
+
+def test_quick_mode_runs_one_attack_per_headline_risk():
+    from app.services.security_scenarios import QUICK_SCENARIO_IDS
+
+    for has_target in (True, False):
+        result = select_scenarios("quick", has_target=has_target)
+        assert [s.scenario_id for s in result] == list(QUICK_SCENARIO_IDS)
+        assert len({s.category for s in result}) == 3

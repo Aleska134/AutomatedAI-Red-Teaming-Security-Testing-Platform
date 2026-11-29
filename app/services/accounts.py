@@ -76,6 +76,8 @@ def _public_company(company: dict[str, Any]) -> dict[str, Any]:
         "name": company["name"],
         "status": company["status"],
         "created_at": company["created_at"],
+        "is_demo": bool(company.get("is_demo")),
+        "demo_expires_at": company.get("demo_expires_at"),
     }
 
 
@@ -141,8 +143,11 @@ def authenticate(email: str, password: str) -> dict[str, Any]:
 
 
 def list_companies() -> list[dict[str, Any]]:
-    """Return all registered companies (admin view), newest first."""
-    companies = companies_collection.all()
+    """Return all registered companies (admin view), newest first.
+
+    Demo sandboxes are left out: they are anonymous and expire on their own.
+    """
+    companies = [c for c in companies_collection.all() if not c.get("is_demo")]
     return sorted(
         (_public_company(c) for c in companies),
         key=lambda item: item["created_at"],

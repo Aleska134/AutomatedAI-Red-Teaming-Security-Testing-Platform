@@ -45,5 +45,8 @@ class RateLimiter:
 login_limiter = RateLimiter("login", max_requests=10, window_seconds=60)
 register_limiter = RateLimiter("register", max_requests=5, window_seconds=3600)
 forgot_password_limiter = RateLimiter("forgot-password", max_requests=5, window_seconds=900)
+# Demo sandboxes: generous, because every dashboard visitor reaches the API
+# from the same Streamlit server address and so shares this budget.
+demo_limiter = RateLimiter("demo", max_requests=60, window_seconds=3600)
 
-ALL_LIMITERS = (login_limiter, register_limiter, forgot_password_limiter)
+ALL_LIMITERS = (login_limiter, register_limiter, forgot_password_limiter, demo_limiter)

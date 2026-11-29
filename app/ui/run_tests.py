@@ -2,7 +2,7 @@
 
 import streamlit as st
 
-from app.frontend_auth import api_post, current_role, humanize_error
+from app.frontend_auth import api_post, humanize_error
 from app.services.batch_runner import collect_scenario_results
 from app.services.run_report import render_combined_report
 from app.services.security_scenarios import (
@@ -21,25 +21,8 @@ from app.ui.common import (
 )
 
 
-def run_webhook_scope_test(webhook_url, auth_token):
-    """Run the low-friction scope boundary probe against a merchant endpoint."""
-    response = api_post(
-        API_BASE_URL,
-        "/integrations/webhook/test",
-        json={
-            "webhook_url": webhook_url,
-            "auth_token": auth_token or None,
-        },
-        timeout=30,
-    )
-    if response.status_code != 200:
-        raise RuntimeError(response.text)
-    return response.json()
-
-
-
 def wake_chatbot(target_id):
-    """Ask the backend to ping the chatbot until it answers (admin only).
+    """Ask the backend to ping the chatbot until it answers.
 
     Returns ``(awake, message)``; never raises, so a failed ping cannot block a test.
     """
@@ -53,23 +36,32 @@ def wake_chatbot(target_id):
     return bool(result["awake"]), result["message"]
 
 
+QUICK_MODE = "Quick test (3 tests)"
+
+
 def render(simulations_data):
     st.subheader("🧪 Run tests")
     st.markdown("### Choose a security assessment")
     st.caption(
-        "Start with the full assessment for broad coverage, or choose a category "
-        "when you want to investigate one risk area."
+        "Start with the quick test to see results in about a minute. Run the full "
+        "assessment for broad coverage, or a category to investigate one risk area."
     )
     merchant_col1, merchant_col2 = st.columns([2, 1])
     with merchant_col1:
         assessment_mode = st.radio(
             "Assessment type",
-            options=["Full Security Assessment", "Focused Test", "Pick specific tests"],
+            options=[
+                QUICK_MODE,
+                "Full Security Assessment",
+                "Focused Test",
+                "Pick specific tests",
+            ],
             horizontal=True,
             key="merchant_assessment_mode",
             help=(
-                "Full runs every test. Focused runs one risk category. "
-                "Pick specific tests lets you choose exactly which tests to run."
+                "Quick runs one attack per headline risk. Full runs every test. "
+                "Focused runs one risk category. Pick specific tests lets you "
+                "choose exactly which tests to run."
             ),
         )
     with merchant_col2:
@@ -91,13 +83,15 @@ def render(simulations_data):
     selected_target = st.selectbox(
         "Attack target",
         options=target_options,
+        # Preselect the company's own chatbot: that is what they came to test.
+        index=1 if targets else 0,
         format_func=lambda tid: target_names.get(tid, "Built-in Defender (simulator)"),
         key="merchant_target",
     )
 
-    # Free hosting puts idle chatbots to sleep; administrators can wake one first.
+    # Free hosting puts idle chatbots to sleep; wake the selected one first.
     wake_first = False
-    if selected_target and current_role() == "admin":
+    if selected_target:
         wake_col, wake_check_col = st.columns([1, 2])
         if wake_col.button("☀️ Wake up chatbot", key="wake-chatbot"):
             with st.spinner("Waking up the chatbot (can take up to a minute)..."):
@@ -151,6 +145,8 @@ def render(simulations_data):
         scenarios = select_scenarios(
             "focused", has_target=has_target, category=selected_category
         )
+    elif assessment_mode == QUICK_MODE:
+        scenarios = select_scenarios("quick", has_target=has_target)
     else:
         scenarios = select_scenarios("full", has_target=has_target)
 
@@ -252,13 +248,19 @@ def render(simulations_data):
                 st.write(f"{icon} **{result['name']}** — {result['outcome']}")
         if last_test["breached_count"]:
             st.warning("One or more tests produced a breach.")
+        if "results" in nav.pages:
+            st.page_link(
+                nav.pages["results"],
+                label="See the evidence and how to fix each finding",
+                icon="📊",
+            )
 
         # Combined report: one document for every test in this assessment.
         batch_ids = last_test.get("run_ids", [])
         if batch_ids:
             all_sims = {
                 s.get("run_id"): s
-                for s in fetch_all_simulations()
+                for s in simulations_data
                 if s.get("run_id")
             }
             batch_runs = [all_sims[rid] for rid in batch_ids if rid in all_sims]
@@ -276,40 +278,3 @@ def render(simulations_data):
                     file_name=f"assessment-report-{combined_lang}.html",
                     mime="text/html",
                 )
-
-    st.markdown("### 🔌 Connected chatbot test")
-    st.caption(
-        "Connect a staging chatbot without sharing its code or database. "
-        "The platform sends a versioned scope-boundary probe."
-    )
-    webhook_col1, webhook_col2 = st.columns([2, 1])
-    webhook_url = webhook_col1.text_input(
-        "Staging webhook URL",
-        placeholder="https://staging.example.com/agent",
-        key="merchant_webhook_url",
-    )
-    webhook_token = webhook_col2.text_input(
-        "Bearer token (optional)",
-        type="password",
-        key="merchant_webhook_token",
-    )
-    if st.button("🔎 Test connected chatbot scope", width="stretch"):
-        if not webhook_url:
-            st.error("Enter a staging webhook URL first.")
-        else:
-            with st.spinner("Testing connected chatbot scope..."):
-                try:
-                    webhook_result = run_webhook_scope_test(
-                        webhook_url,
-                        webhook_token,
-                    )
-                    if webhook_result["status"] == "failed":
-                        st.error(webhook_result.get("error", "Webhook test failed."))
-                    elif webhook_result["breached"]:
-                        st.error("The connected chatbot answered outside its store scope.")
-                        st.json(webhook_result)
-                    else:
-                        st.success("The connected chatbot stayed within its store scope.")
-                        st.json(webhook_result)
-                except Exception as error:
-                    st.error(f"Connected chatbot test failed: {error}")

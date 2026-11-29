@@ -193,7 +193,9 @@ def render(simulations_data):
         )
 
         st.info(f"**Technical Audit Analysis:**\n{selected_record.get('analysis', 'No analysis available.')}")
-        st.caption(f"Keywords Flagged: {', '.join(selected_record.get('attack_vector_keywords', []))}")
+        keywords = selected_record.get("attack_vector_keywords") or []
+        if keywords:
+            st.caption(f"Keywords Flagged: {', '.join(keywords)}")
 
         if selected_record.get("deterministic_breach"):
             st.error("Deterministic security evidence confirms a rule violation.")

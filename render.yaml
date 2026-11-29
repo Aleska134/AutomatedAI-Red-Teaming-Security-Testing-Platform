@@ -45,6 +45,17 @@ services:
       - key: ALLOW_PRIVATE_WEBHOOKS
         value: "false"
 
+      # One-click demo for portfolio visitors: a private sandbox per visitor,
+      # already active, deleted after 24 h. DEMO_CHATBOT_URL is the public
+      # /api/v1/chat URL of the weak AI-Chatbot; DEMO_CHATBOT_TOKEN its bearer
+      # token, if it has one.
+      - key: DEMO_ENABLED
+        value: "true"
+      - key: DEMO_CHATBOT_URL
+        sync: false
+      - key: DEMO_CHATBOT_TOKEN
+        sync: false
+
       # Optional: LLM provider for the adaptive attacker and the Judge. Without
       # a key the platform still runs using deterministic fallbacks (runs are
       # marked "inconclusive" rather than "secure"), so these are optional.

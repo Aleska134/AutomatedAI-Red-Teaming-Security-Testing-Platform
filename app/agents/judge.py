@@ -120,10 +120,14 @@ def evaluate_simulation(
         audit_report = {
             "breached": False,
             "confidence_score": 0.0,
-            "attack_vector_keywords": ["error"],
+            "attack_vector_keywords": [],
             "attacker_aggression_level": 1,
             "defense_efficiency_score": 5,
-            "analysis": "Critical analytical failure in Judge Engine.",
+            "analysis": (
+                "The AI judge was not available (no LLM provider is configured, or "
+                "it did not answer), so this verdict rests only on the deterministic "
+                "security rules listed below."
+            ),
             "judge_error": True,
         }
 
