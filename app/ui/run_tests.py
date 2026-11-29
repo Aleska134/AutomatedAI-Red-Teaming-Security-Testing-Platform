@@ -274,7 +274,9 @@ def render(simulations_data):
                 )
                 combined_btn_col.download_button(
                     "⬇️ Download combined report (all tests, print to PDF)",
-                    data=render_combined_report(batch_runs, combined_lang, viewer_timezone()),
+                    data=render_combined_report(
+                        batch_runs, combined_lang, viewer_timezone(), target_names()
+                    ),
                     file_name=f"assessment-report-{combined_lang}.html",
                     mime="text/html",
                 )
