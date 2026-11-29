@@ -11,6 +11,10 @@ no account needed. One click gives you a private demo shop with a deliberately
 vulnerable chatbot. Run an attack and read the report in about a minute.
 (The free server may take about 30 seconds to wake up.)
 
+**[Product website](https://chatbot-security-landing.vercel.app)**: what it
+does and who it is for, in English and Spanish
+([source](https://github.com/Aleska134/chatbot-security-landing)).
+
 ![The sign-in page: find out whether customers can talk your chatbot into breaking your rules, next to a real result from the sample chatbot](docs/images/landing.png)
 
 ## In plain words
