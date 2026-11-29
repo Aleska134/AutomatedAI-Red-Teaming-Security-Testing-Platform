@@ -14,6 +14,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from app.database import (
+    assessments_collection,
     companies_collection,
     sessions_collection,
     targets_collection,
@@ -51,6 +52,7 @@ def purge_expired_demos(now: datetime | None = None) -> int:
             continue
         company_id = company["company_id"]
         sessions_collection.remove(company_id=company_id)
+        assessments_collection.remove(company_id=company_id)
         targets_collection.remove(company_id=company_id)
         users_collection.remove(company_id=company_id)
         companies_collection.remove(company_id=company_id)

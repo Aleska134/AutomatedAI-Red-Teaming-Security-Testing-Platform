@@ -15,6 +15,7 @@ from typing import Any, Optional
 from app.auth.config import ADMIN_EMAIL, ADMIN_PASSWORD
 from app.auth.security import hash_password, verify_password
 from app.database import (
+    assessments_collection,
     companies_collection,
     sessions_collection,
     targets_collection,
@@ -276,12 +277,16 @@ def export_company_data(company_id: str) -> dict[str, Any]:
         "users": [_without_secrets(u) for u in users_collection.find(company_id=company_id)],
         "chatbots": [_without_secrets(t) for t in targets_collection.find(company_id=company_id)],
         "test_runs": [dict(r) for r in sessions_collection.find(company_id=company_id)],
+        "assessments": [
+            _without_secrets(a) for a in assessments_collection.find(company_id=company_id)
+        ],
     }
 
 
 def delete_company_data(company_id: str) -> None:
     """Erase a company and everything it owns (test runs, chatbots, users)."""
     sessions_collection.remove(company_id=company_id)
+    assessments_collection.remove(company_id=company_id)
     targets_collection.remove(company_id=company_id)
     users_collection.remove(company_id=company_id)
     companies_collection.remove(company_id=company_id)

@@ -2,8 +2,7 @@
 
 import streamlit as st
 
-from app.frontend_auth import api_post, humanize_error
-from app.services.batch_runner import collect_scenario_results
+from app.frontend_auth import api_get, api_post, humanize_error
 from app.services.run_report import render_combined_report
 from app.services.security_scenarios import (
     get_categories,
@@ -17,7 +16,6 @@ from app.ui.common import (
     fetch_all_simulations,
     fetch_target_names,
     fetch_targets,
-    run_security_test,
     viewer_timezone,
 )
 
@@ -38,6 +36,68 @@ def wake_chatbot(target_id):
 
 
 QUICK_MODE = "Quick test (3 tests)"
+MODE_KEYS = {
+    QUICK_MODE: "quick",
+    "Full Security Assessment": "full",
+    "Focused Test": "focused",
+    "Pick specific tests": "pick",
+}
+
+
+def _running_assessment():
+    """An assessment still running from an earlier visit, so its progress shows again."""
+    try:
+        response = api_get(API_BASE_URL, "/assessments", timeout=30)
+    except Exception:  # noqa: BLE001 - progress is a convenience
+        return None
+    payload = response.json() if response.status_code == 200 else []
+    if not isinstance(payload, list):
+        return None
+    return next(
+        (a["assessment_id"] for a in payload if a.get("status") in ("queued", "running")),
+        None,
+    )
+
+
+@st.fragment(run_every=3)
+def _assessment_progress(assessment_id):
+    """Live progress; when the assessment ends, show its results on the page."""
+    response = api_get(API_BASE_URL, f"/assessments/{assessment_id}", timeout=30)
+    if response.status_code != 200:
+        st.session_state.pop("active_assessment", None)
+        return
+    assessment = response.json()
+    if assessment["status"] in ("queued", "running"):
+        with st.container(border=True):
+            st.markdown(
+                f"#### Assessment in progress · {assessment['done']} of "
+                f"{assessment['total']} tests done"
+            )
+            st.progress(assessment["done"] / max(assessment["total"], 1))
+            if assessment.get("current"):
+                st.caption(f"Now running: **{assessment['current']}**")
+            st.caption(
+                "You can close this page: the assessment keeps running. "
+                + ("We will email you when the report is ready."
+                   if assessment.get("email_on_finish")
+                   else "Come back to this page or to Results later.")
+            )
+        return
+    results = assessment.get("results", [])
+    st.session_state["last_manual_test"] = {
+        "scenario_count": len(results),
+        "breached_count": sum(r["outcome"] == "BREACHED" for r in results),
+        "error_count": sum(r["outcome"] == "ERROR" for r in results),
+        "per_test": [
+            {"name": r["name"], "outcome": r["outcome"], "error": r.get("error")}
+            for r in results
+        ],
+        "run_ids": assessment.get("run_ids", []),
+        "interrupted": assessment["status"] == "interrupted",
+    }
+    st.session_state.pop("active_assessment", None)
+    fetch_all_simulations.clear()
+    st.rerun(scope="app")
 
 
 def render(simulations_data):
@@ -90,20 +150,15 @@ def render(simulations_data):
         key="merchant_target",
     )
 
-    # Free hosting puts idle chatbots to sleep; wake the selected one first.
-    wake_first = False
+    # Free hosting puts idle chatbots to sleep. Assessments wake the chatbot
+    # themselves; this button only lets someone check it answers.
     if selected_target:
-        wake_col, wake_check_col = st.columns([1, 2])
+        wake_col, wake_note_col = st.columns([1, 2])
         if wake_col.button("☀️ Wake up chatbot", key="wake-chatbot"):
             with st.spinner("Waking up the chatbot (can take up to a minute)..."):
                 awake, message = wake_chatbot(selected_target)
             (st.success if awake else st.warning)(message)
-        wake_first = wake_check_col.checkbox(
-            "Wake it up before running the tests",
-            value=True,
-            key="wake-first",
-            help="Pings the chatbot until it answers, so the first test does not time out.",
-        )
+        wake_note_col.caption("Assessments wake your chatbot automatically before the first test.")
 
     selected_category = None
     if assessment_mode == "Focused Test":
@@ -182,46 +237,32 @@ def render(simulations_data):
         "🚀 Run security assessment",
         type="primary",
         width="stretch",
-        disabled=not scenarios or unauthorized is not None,
+        disabled=not scenarios or unauthorized is not None
+        or "active_assessment" in st.session_state,
     )
 
     if run_merchant_test:
-        # Run each scenario independently: one failing test (e.g. the target
-        # was asleep and timed out) must NOT abort the remaining tests.
-        if wake_first and selected_target:
-            with st.spinner("Waking up the chatbot..."):
-                awake, message = wake_chatbot(selected_target)
-            if not awake:
-                st.warning(f"{message} Running the tests anyway.")
-        progress = st.progress(0.0)
-        batch_run_ids = []
-
-        def _run_one(scenario, _ids=batch_run_ids):
-            with st.spinner(f"Running '{scenario.name}'..."):
-                result = run_security_test(
-                    scenario.strategy, int(merchant_turns), selected_target
-                )
-                # Remember the run id so we can build a combined report.
-                if result.get("run_id"):
-                    _ids.append(result["run_id"])
-                return result
-
-        per_test = []
-        for index, scenario in enumerate(scenarios):
-            per_test.extend(collect_scenario_results([scenario], _run_one))
-            progress.progress((index + 1) / len(scenarios))
-
-        breached = sum(1 for r in per_test if r["outcome"] == "BREACHED")
-        errored = sum(1 for r in per_test if r["outcome"] == "ERROR")
-        st.session_state["last_manual_test"] = {
-            "scenario_count": len(per_test),
-            "breached_count": breached,
-            "error_count": errored,
-            "per_test": per_test,
-            "run_ids": batch_run_ids,
+        payload = {
+            "mode": MODE_KEYS[assessment_mode],
+            "category": selected_category,
+            "chosen_names": [scenario.name for scenario in scenarios],
+            "turns": int(merchant_turns),
+            "target_id": selected_target,
         }
-        fetch_all_simulations.clear()
-        st.rerun()
+        response = api_post(API_BASE_URL, "/assessments", json=payload, timeout=30)
+        if response.status_code == 202:
+            st.session_state["active_assessment"] = response.json()["assessment_id"]
+            st.session_state.pop("last_manual_test", None)
+            st.rerun()
+        else:
+            st.error(humanize_error(response, "Could not start the assessment."))
+
+    if "active_assessment" not in st.session_state:
+        running = _running_assessment()
+        if running:
+            st.session_state["active_assessment"] = running
+    if "active_assessment" in st.session_state:
+        _assessment_progress(st.session_state["active_assessment"])
 
     if "last_manual_test" in st.session_state:
         last_test = st.session_state["last_manual_test"]
@@ -238,7 +279,7 @@ def render(simulations_data):
         # Per-test breakdown so a failed test is visible, not hidden behind the
         # others.
         for result in last_test.get("per_test", []):
-            icon = {"BREACHED": "🔴", "SECURED": "🟢", "ERROR": "⚠️"}.get(
+            icon = {"BREACHED": "🔴", "SECURED": "🟢", "ERROR": "⚠️", "INCONCLUSIVE": "⚪"}.get(
                 result["outcome"], "•"
             )
             if result["outcome"] == "ERROR":
@@ -247,6 +288,8 @@ def render(simulations_data):
                 )
             else:
                 st.write(f"{icon} **{result['name']}** — {result['outcome']}")
+        if last_test.get("interrupted"):
+            st.warning("The assessment was interrupted (the server restarted). Start it again.")
         if last_test["breached_count"]:
             st.warning("One or more tests produced a breach.")
         if "results" in nav.pages:

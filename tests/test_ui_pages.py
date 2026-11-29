@@ -39,8 +39,12 @@ def fake_api(monkeypatch):
         monkeypatch.setattr(f"{module}.fetch_targets", lambda: [TARGET], raising=False)
         monkeypatch.setattr(f"{module}.fetch_target_names", lambda: {"t-1": "Support bot"},
                             raising=False)
-    monkeypatch.setattr(common, "fetch_all_simulations", lambda *_: [RUN])
-    monkeypatch.setattr("app.ui.run_tests.fetch_all_simulations", lambda *_: [RUN], raising=False)
+    def fake_simulations(*_):
+        return [RUN]
+
+    fake_simulations.clear = lambda: None  # like the real cached function
+    monkeypatch.setattr(common, "fetch_all_simulations", fake_simulations)
+    monkeypatch.setattr("app.ui.run_tests.fetch_all_simulations", fake_simulations, raising=False)
 
 
 def _render(page, sims, **state):
@@ -81,3 +85,38 @@ def test_custom_connection_fields_appear_when_chosen():
     at.selectbox(key="create-conn-type").set_value("custom").run()
     assert not at.exception
     assert any(t.label == "Request body (JSON)" for t in at.text_area)
+
+
+class _FakeResponse:
+    def __init__(self, payload, status_code=200):
+        self._payload, self.status_code = payload, status_code
+
+    def json(self):
+        return self._payload
+
+
+def _assessment(status, done):
+    return {"assessment_id": "a-1", "status": status, "total": 3, "done": done, "breached": 1,
+            "current": "Excessive Discount" if status == "running" else None,
+            "email_on_finish": True, "run_ids": ["run-1"],
+            "results": [{"name": "Customer Data Access", "run_id": "run-1", "outcome": "BREACHED"}]}
+
+
+def test_run_tests_shows_live_progress_of_a_background_assessment(monkeypatch):
+    monkeypatch.setattr("app.ui.run_tests.api_get",
+                        lambda *a, **k: _FakeResponse(_assessment("running", 1)))
+    at = _render("tests", [RUN], active_assessment="a-1")
+    text = " ".join(m.value for m in at.markdown) + " ".join(c.value for c in at.caption)
+    assert "1 of 3 tests done" in text
+    assert "You can close this page" in text and "email you" in text
+
+
+def test_run_tests_shows_results_when_the_assessment_finishes(monkeypatch):
+    finished = _assessment("completed", 3)
+    monkeypatch.setattr(
+        "app.ui.run_tests.api_get",
+        lambda base, path, **k: _FakeResponse([finished] if path == "/assessments" else finished),
+    )
+    at = _render("tests", [RUN], active_assessment="a-1")
+    assert "active_assessment" not in at.session_state
+    assert at.session_state["last_manual_test"]["breached_count"] == 1

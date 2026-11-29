@@ -100,6 +100,15 @@ class TargetRecord(SQLModel, table=True):
     data: dict = _json_column()
 
 
+class AssessmentRecord(SQLModel, table=True):
+    """A batch of test runs started together and run in the background."""
+    __tablename__ = "assessments"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    assessment_id: str = Field(unique=True, index=True)
+    company_id: str = Field(index=True)
+    data: dict = _json_column()
+
+
 class Collection:
     """Dict-in/dict-out access to one table, filtered by its key columns."""
 
@@ -217,6 +226,7 @@ carts_collection = Collection(CartRecord)
 companies_collection = Collection(CompanyRecord)
 users_collection = Collection(UserRecord)
 targets_collection = Collection(TargetRecord)
+assessments_collection = Collection(AssessmentRecord)
 
 
 def init_database() -> None:

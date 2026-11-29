@@ -9,6 +9,8 @@ from app.auth.dependencies import require_active_company
 from app.database import sessions_collection
 from app.schemas import (
     AddToCartRequest,
+    AssessmentRequest,
+    AssessmentView,
     CheckoutRequest,
     CustomerChatRequest,
     CustomerChatResponse,
@@ -18,6 +20,13 @@ from app.schemas import (
     WebhookTestResponse,
 )
 from app.services.accounts import list_companies
+from app.services.assessments import (
+    AssessmentBusyError,
+    create_assessment,
+    get_assessment,
+    list_assessments,
+    run_assessment,
+)
 from app.services.commerce import (
     CommerceError,
     add_to_cart,
@@ -26,8 +35,10 @@ from app.services.commerce import (
     get_or_create_cart,
     search_products,
 )
+from app.services.notify import email_enabled
 from app.services.run_report import render_run_report
 from app.services.security_evaluation import evaluate_webhook_metadata
+from app.services.security_scenarios import select_scenarios
 from app.services.simulation_loop import execute_simulation_run
 from app.services.targets import get_target, list_targets
 from app.services.test_runs import create_test_run, get_test_run, list_test_runs
@@ -151,6 +162,69 @@ def test_webhook_integration(
         "block_reason": evaluation.get("block_reason"),
         "metadata_available": evaluation.get("metadata_available", False),
     }
+
+def _assessment_view(record: dict) -> AssessmentView:
+    return AssessmentView(**record, email_on_finish=bool(record.get("notify_email")) and email_enabled())
+
+
+@router.post(
+    "/assessments",
+    response_model=AssessmentView,
+    status_code=202,
+    summary="Start a background security assessment (several tests)",
+)
+def start_assessment(
+    payload: AssessmentRequest,
+    background_tasks: BackgroundTasks,
+    principal: dict = Depends(require_active_company),
+):
+    """Runs on the server: the caller may close the page and is emailed at the end."""
+    company_id = principal["company"]["company_id"]
+    target = None
+    if payload.target_id:
+        target = get_target(company_id, payload.target_id)
+        if target is None:
+            raise HTTPException(status_code=404, detail="Target not found.")
+        if not target.get("authorization_confirmed_at"):
+            raise HTTPException(
+                status_code=400,
+                detail="Confirm that you are authorized to test this chatbot (My chatbots) first.",
+            )
+    scenarios = select_scenarios(
+        payload.mode, has_target=target is not None,
+        category=payload.category, chosen_names=payload.chosen_names,
+    )
+    if not scenarios:
+        raise HTTPException(status_code=400, detail="Choose at least one test to run.")
+    try:
+        record = create_assessment(
+            company_id=company_id,
+            scenarios=[{"name": s.name, "strategy": s.strategy} for s in scenarios],
+            turns=payload.turns,
+            target=target,
+            notify_email=principal["user"]["email"],
+        )
+    except AssessmentBusyError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    background_tasks.add_task(
+        run_assessment, record["assessment_id"], target=target,
+        customer_id=_sandbox_customer(principal),
+    )
+    return _assessment_view(record)
+
+
+@router.get("/assessments", response_model=list[AssessmentView], summary="Recent assessments")
+def recent_assessments(principal: dict = Depends(require_active_company)):
+    return [_assessment_view(r) for r in list_assessments(principal["company"]["company_id"])]
+
+
+@router.get("/assessments/{assessment_id}", response_model=AssessmentView)
+def assessment_status(assessment_id: str, principal: dict = Depends(require_active_company)):
+    record = get_assessment(principal["company"]["company_id"], assessment_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Assessment not found.")
+    return _assessment_view(record)
+
 
 @router.post(
     "/simulation/loop",

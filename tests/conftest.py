@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from app.auth.rate_limit import ALL_LIMITERS
 from app.database import (
+    assessments_collection,
     companies_collection,
     customers_collection,
     init_database,
@@ -41,6 +42,7 @@ def api_client():
     users_collection.truncate()
     targets_collection.truncate()
     sessions_collection.truncate()
+    assessments_collection.truncate()
     for limiter in ALL_LIMITERS:
         limiter.reset()
     from app.main import app
@@ -52,6 +54,7 @@ def api_client():
     users_collection.truncate()
     targets_collection.truncate()
     sessions_collection.truncate()
+    assessments_collection.truncate()
 
 
 @pytest.fixture
