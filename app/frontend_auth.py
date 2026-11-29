@@ -266,11 +266,11 @@ def _start_demo(api_base_url: str) -> None:
 
 def _demo_card(api_base_url: str) -> None:
     with st.container(border=True):
-        st.markdown("#### 👀 Just looking? Try it without an account")
+        st.markdown("#### Try it now, no account needed")
         st.caption(
-            "Get your own private demo shop with an intentionally vulnerable chatbot "
-            "already connected. Run an attack and see the findings in about a minute. "
-            "Everything is deleted after 24 hours."
+            "You get a private demo shop with an intentionally vulnerable support "
+            "chatbot already connected. Run an attack and read the report in about a "
+            "minute. Everything is deleted after 24 hours."
         )
         if st.button("🚀 Try the live demo", type="primary", width="stretch", key="start-demo"):
             _start_demo(api_base_url)
@@ -278,17 +278,17 @@ def _demo_card(api_base_url: str) -> None:
 
 def render_auth_gate(api_base_url: str) -> None:
     """Render the signed-out screen and stop the app until authenticated."""
-    st.title("🛡️ Merchant AI Security Center")
-    st.caption(
-        "Automated red teaming for AI customer-support chatbots: an attacker agent "
-        "probes your bot for prompt injection, data leaks and business-rule abuse, "
-        "and every finding comes with evidence and a fix."
-    )
-    _, center, _ = st.columns([1, 2, 1])
-    with center:
+    from app.ui.theme import sign_in_hero
+
+    sign_in_hero()
+    demo_col, account_col = st.columns([1, 1], gap="large")
+    with demo_col:
         if _demo_available(api_base_url):
             _demo_card(api_base_url)
-            st.markdown("##### Or use your company account")
+        else:
+            st.info("Sign in with your company account to test your chatbot.")
+    with account_col:
+        st.markdown("#### Company account")
         sign_in, create, recover = st.tabs(["Sign in", "Create account", "Forgot password"])
         with sign_in:
             _login_form(api_base_url)

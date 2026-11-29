@@ -17,13 +17,15 @@ from app.frontend_auth import (  # noqa: E402 - needs sys.path tweak above
 )
 from app.ui import guide, home, my_chatbots, nav, results, run_tests  # noqa: E402
 from app.ui.common import API_BASE_URL, fetch_all_simulations  # noqa: E402
+from app.ui.theme import apply_theme  # noqa: E402
 
 # Configure the core Streamlit page parameters
 st.set_page_config(
-    page_title="Automated AI Red Teaming Platform",
+    page_title="AI Chatbot Security Testing",
     page_icon="🛡️",
     layout="wide"
 )
+apply_theme()
 
 # Authentication gate: unauthenticated users see sign in / create account /
 # forgot password, and the rest of the dashboard does not render.
@@ -32,8 +34,11 @@ if not is_authenticated():
 
 render_sidebar_profile(API_BASE_URL)
 
-st.title("🛡️ Merchant AI Security Center")
-st.markdown("---")
+st.markdown(
+    "<div class='brand'>🛡️ <strong>AI Chatbot Security</strong>"
+    "<span>Red-team testing for customer-support bots</span></div>",
+    unsafe_allow_html=True,
+)
 
 # A company awaiting approval can sign in but cannot run anything yet; say so
 # instead of letting every action fail.

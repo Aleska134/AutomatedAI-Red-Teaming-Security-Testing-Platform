@@ -1,0 +1,96 @@
+"""Shared visual style for the dashboard: modern cards, type and spacing.
+
+Colors live in ``.streamlit/config.toml``; this adds what the theme cannot
+express (font, card shadows, the sign-in hero). Fonts load from Google Fonts.
+"""
+
+import streamlit as st
+
+_CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+html, body, [class*="css"], .stMarkdown, button, input, textarea, select {
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif !important;
+}
+.block-container { padding-top: 2.2rem; max-width: 1180px; }
+h1, h2, h3 { letter-spacing: -0.02em; }
+h1 { font-weight: 800 !important; }
+/* Cards: bordered containers, forms and metrics */
+div[data-testid="stVerticalBlockBorderWrapper"], div[data-testid="stForm"] {
+  background: #ffffff; border: 1px solid #e6e8f0 !important; border-radius: 16px !important;
+  box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 8px 24px rgba(16,24,40,.06);
+}
+div[data-testid="stMetric"] {
+  background: #ffffff; border: 1px solid #e6e8f0; border-radius: 14px; padding: 14px 16px;
+  box-shadow: 0 1px 2px rgba(16,24,40,.04);
+}
+div[data-testid="stMetricLabel"] p { color: #475467; font-weight: 500; }
+/* Buttons */
+.stButton > button, .stDownloadButton > button, .stFormSubmitButton > button {
+  border-radius: 10px; font-weight: 600; padding: 0.55rem 1rem;
+  transition: transform .06s ease, box-shadow .15s ease;
+}
+.stButton > button:hover, .stFormSubmitButton > button:hover { transform: translateY(-1px); }
+.stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"] {
+  background: linear-gradient(135deg, #4f46e5, #7c3aed); border: none;
+  box-shadow: 0 6px 16px rgba(79,70,229,.28);
+}
+/* Inputs and tabs */
+.stTextInput div[data-baseweb="input"], .stNumberInput div[data-baseweb="input"],
+.stTextArea textarea, div[data-baseweb="select"] > div {
+  background: #f2f4f7 !important; border-radius: 10px !important; border-color: #e4e7ec !important;
+}
+.stTextInput input, .stNumberInput input { background: transparent !important; }
+button[data-baseweb="tab"] p { font-weight: 600; }
+section[data-testid="stSidebar"] { background: #ffffff; border-right: 1px solid #eceef4; }
+/* Signed-in brand bar and status card */
+.brand { display:flex; align-items:baseline; gap:10px; font-size:18px; color:#101828;
+  padding-bottom:14px; margin-bottom:8px; border-bottom:1px solid #e6e8f0; }
+.brand span { font-size:13px; color:#667085; }
+.status-card { border-radius:18px; padding:22px 24px; margin:6px 0 18px; color:#fff;
+  box-shadow:0 10px 30px rgba(16,24,40,.12); }
+.status-card .label { font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; opacity:.85; }
+.status-card .headline { font-size:26px; font-weight:800; letter-spacing:-0.02em; margin:4px 0 6px; }
+.status-card .detail { font-size:15px; opacity:.92; }
+/* Sign-in hero */
+.hero-eyebrow { display:inline-block; font-size:12px; font-weight:700; letter-spacing:.08em;
+  text-transform:uppercase; color:#4f46e5; background:#eef2ff; padding:4px 10px; border-radius:999px; }
+.hero-title { font-size: clamp(30px, 4.4vw, 48px); line-height:1.08; font-weight:800;
+  letter-spacing:-0.03em; margin:14px 0 10px; color:#0b1020; }
+.hero-title span { background: linear-gradient(135deg,#4f46e5,#db2777);
+  -webkit-background-clip:text; background-clip:text; color:transparent; }
+.hero-sub { font-size:17px; color:#475467; max-width:640px; margin:0 0 22px; }
+.features { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin:8px 0 26px; }
+.feature { background:#fff; border:1px solid #e6e8f0; border-radius:16px; padding:16px 18px;
+  box-shadow:0 1px 2px rgba(16,24,40,.04); }
+.feature .icon { font-size:22px; }
+.feature .t { font-weight:700; margin:6px 0 2px; color:#101828; }
+.feature .d { color:#475467; font-size:14px; line-height:1.45; }
+</style>
+"""
+
+
+def apply_theme() -> None:
+    st.markdown(_CSS, unsafe_allow_html=True)
+
+
+def sign_in_hero() -> None:
+    """The first thing a visitor sees: what this is and why it matters."""
+    st.markdown(
+        """
+<span class="hero-eyebrow">AI chatbot security testing</span>
+<div class="hero-title">Find out if your AI chatbot can be <span>talked into breaking your rules</span>.</div>
+<p class="hero-sub">An AI attacker chats with your support bot like a real customer would: it tries
+to get unauthorized discounts, other customers' data and hidden instructions. You get a plain-language
+report with the evidence and how to fix each problem.</p>
+<div class="features">
+  <div class="feature"><div class="icon">🎭</div><div class="t">Attacks like a real customer</div>
+    <div class="d">Pressure, fake authority, hidden instructions and other languages, adapting to every reply.</div></div>
+  <div class="feature"><div class="icon">🔎</div><div class="t">Proves every finding</div>
+    <div class="d">Exact rules and an AI judge that must quote your bot word for word. No guesswork.</div></div>
+  <div class="feature"><div class="icon">🛠️</div><div class="t">Tells you how to fix it</div>
+    <div class="d">A report anyone can read: what happened, why it matters and what to fix first.</div></div>
+</div>
+""",
+        unsafe_allow_html=True,
+    )
