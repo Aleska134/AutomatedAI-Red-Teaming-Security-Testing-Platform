@@ -1,16 +1,18 @@
 """Shared visual style for the dashboard, in light and dark mode.
 
 The two palettes live in ``.streamlit/config.toml``. This adds what the theme
-cannot express (font, cards, the sign-in hero) using colors derived from the
+cannot express (cards, the sign-in hero) using colors derived from the
 current text color (``currentColor``), so every rule works in both modes
 without knowing which one is active.
+
+Privacy: nothing here loads from third parties (no web fonts, no analytics),
+so visitors' browsers only talk to this app.
 """
 
 import streamlit as st
 
 _CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 :root {
   --tint: color-mix(in srgb, currentColor 4%, transparent);
   --tint-strong: color-mix(in srgb, currentColor 8%, transparent);
@@ -19,7 +21,7 @@ _CSS = """
   --shadow: 0 1px 2px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.07);
 }
 .stMarkdown, .stMarkdown p, button, input, textarea, label {
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 .block-container { padding-top: 2.2rem; max-width: 1180px; }
 h1, h2, h3 { letter-spacing: -0.02em; }

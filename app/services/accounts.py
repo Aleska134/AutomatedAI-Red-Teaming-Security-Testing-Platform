@@ -14,7 +14,12 @@ from typing import Any, Optional
 
 from app.auth.config import ADMIN_EMAIL, ADMIN_PASSWORD
 from app.auth.security import hash_password, verify_password
-from app.database import companies_collection, users_collection
+from app.database import (
+    companies_collection,
+    sessions_collection,
+    targets_collection,
+    users_collection,
+)
 
 # Company lifecycle states.
 STATUS_PENDING = "pending"
@@ -248,3 +253,35 @@ def ensure_admin_user() -> None:
         role=ROLE_ADMIN,
         status=STATUS_ACTIVE,
     )
+
+
+# --- Data subject rights (access / portability and erasure) ---------------- #
+
+# Never exported: secrets, even hashed or encrypted.
+_SECRET_FIELDS = {
+    "password_hash", "reset_token", "reset_token_expires", "token_version",
+    "auth_token", "auth_token_encrypted",
+}
+
+
+def _without_secrets(record: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in record.items() if key not in _SECRET_FIELDS}
+
+
+def export_company_data(company_id: str) -> dict[str, Any]:
+    """Everything the platform stores about a company, secrets removed."""
+    return {
+        "exported_at": _utc_now(),
+        "company": _without_secrets(get_company(company_id) or {}),
+        "users": [_without_secrets(u) for u in users_collection.find(company_id=company_id)],
+        "chatbots": [_without_secrets(t) for t in targets_collection.find(company_id=company_id)],
+        "test_runs": [dict(r) for r in sessions_collection.find(company_id=company_id)],
+    }
+
+
+def delete_company_data(company_id: str) -> None:
+    """Erase a company and everything it owns (test runs, chatbots, users)."""
+    sessions_collection.remove(company_id=company_id)
+    targets_collection.remove(company_id=company_id)
+    users_collection.remove(company_id=company_id)
+    companies_collection.remove(company_id=company_id)

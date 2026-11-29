@@ -22,3 +22,8 @@ backgroundColor = "#11162a"
 # "viewer" keeps the theme switch in the menu but hides Deploy and the
 # developer options.
 toolbarMode = "viewer"
+
+[browser]
+# No usage statistics are sent to Streamlit: the app sets only the cookies it
+# strictly needs, so no consent banner is required.
+gatherUsageStats = false

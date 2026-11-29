@@ -14,12 +14,13 @@ from app.auth.rate_limit import (
     login_limiter,
     register_limiter,
 )
-from app.auth.security import create_access_token
+from app.auth.security import create_access_token, verify_password
 from app.schemas import (
     AuthResponse,
     ChangePasswordRequest,
     CompanyStatusUpdate,
     CompanyView,
+    DeleteAccountRequest,
     DemoStatus,
     ForgotPasswordRequest,
     ForgotPasswordResponse,
@@ -42,6 +43,8 @@ from app.services.accounts import (
     authenticate,
     change_password,
     create_password_reset_token,
+    delete_company_data,
+    export_company_data,
     get_company,
     get_user_by_email,
     list_companies,
@@ -170,6 +173,34 @@ def change_my_password(
     except AuthenticationError as error:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
     return SimpleMessage(message="Password updated successfully.")
+
+
+@router.get("/account/export")
+def export_my_data(principal: dict = Depends(get_current_principal)):
+    """Download everything stored about the signed-in company (GDPR art. 15/20,
+    CCPA right to know). Secrets are never included."""
+    return export_company_data(principal["company"]["company_id"])
+
+
+@router.delete("/account", response_model=SimpleMessage)
+def delete_my_account(
+    payload: DeleteAccountRequest,
+    principal: dict = Depends(get_current_principal),
+):
+    """Erase the signed-in company and all its data (GDPR art. 17, CCPA right
+    to delete). The platform administrator account cannot erase itself."""
+    user = principal["user"]
+    if user["role"] == "admin":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="The platform administrator account cannot be deleted here.",
+        )
+    if not verify_password(payload.password, user["password_hash"]):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="The password is incorrect."
+        )
+    delete_company_data(principal["company"]["company_id"])
+    return SimpleMessage(message="Your account and all its data were deleted.")
 
 
 @router.post(

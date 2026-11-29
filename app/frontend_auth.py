@@ -331,9 +331,49 @@ def render_sidebar_profile(api_base_url: str) -> None:
                 else:
                     st.error(humanize_error(response, "Update failed."))
 
+        if current_role() != "admin":
+            _render_your_data(api_base_url)
+
         if st.button("Sign out", width="stretch"):
             logout()
             st.rerun()
+
+
+def _render_your_data(api_base_url: str) -> None:
+    """Download everything we store about the company, or erase it."""
+    with st.expander("Your data"):
+        st.caption("Download a copy of everything we store about your company, or delete it.")
+        if st.button("Prepare my data", key="export-data"):
+            response = api_get(api_base_url, "/account/export", timeout=60)
+            if response.status_code == 200:
+                st.download_button(
+                    "⬇️ Download my data (JSON)",
+                    data=response.content,
+                    file_name="my-data.json",
+                    mime="application/json",
+                )
+            else:
+                st.error(humanize_error(response, "Could not export your data."))
+        with st.form("delete_account_form"):
+            st.caption(
+                "Deleting your account erases your chatbots, test results and users "
+                "permanently. This cannot be undone."
+            )
+            password = st.text_input("Password", type="password", key="delete-pw")
+            confirm = st.text_input("Type DELETE to confirm", key="delete-confirm")
+            submitted = st.form_submit_button("Delete my account")
+        if submitted:
+            response = api_delete(
+                api_base_url,
+                "/account",
+                json={"password": password, "confirm": confirm.strip()},
+                timeout=30,
+            )
+            if response.status_code == 200:
+                logout()
+                st.rerun()
+            else:
+                st.error(humanize_error(response, "Could not delete the account."))
 
 
 def render_admin_panel(api_base_url: str) -> None:
