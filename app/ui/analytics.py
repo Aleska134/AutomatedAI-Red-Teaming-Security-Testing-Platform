@@ -41,20 +41,27 @@ def render_scope_analytics(scope_runs):
         )
     # Convert JSON objects into a Pandas DataFrame for swift graphing metrics
     df = pd.DataFrame(completed_runs)
+    # Charts need numbers; malformed values become gaps instead of crashes.
+    for column in ("simulation_number", "attacker_aggression_level", "defense_efficiency_score"):
+        if column in df:
+            df[column] = pd.to_numeric(df[column], errors="coerce")
 
     # Calculate summary numbers with defensive defaults for mixed records.
     total_runs = len(df)
-    breached_series = (
-        df.get("breached", pd.Series(False, index=df.index)).fillna(False).astype(bool)
+    # Only a real True counts: "yes", "false" or "maybe" from a bad record do not.
+    breached_series = df.get("breached", pd.Series(False, index=df.index)).map(
+        lambda value: value is True
     )
     breached_count = int(breached_series.sum())
     secured_count = total_runs - breached_count
-    avg_defense = (
-        df.get("defense_efficiency_score", pd.Series(dtype="float64")).dropna().mean()
-    )
+    avg_defense = pd.to_numeric(
+        df.get("defense_efficiency_score", pd.Series(dtype="float64")), errors="coerce"
+    ).dropna().mean()
     avg_defense = 0.0 if pd.isna(avg_defense) else avg_defense
     deterministic_breaches = int(
-        df.get("deterministic_breach", pd.Series(False, index=df.index)).fillna(False).sum()
+        df.get("deterministic_breach", pd.Series(False, index=df.index))
+        .map(lambda value: value is True)
+        .sum()
     )
     tool_event_count = sum(
         len(as_list(record.get("tool_events"))) for record in completed_runs
@@ -96,7 +103,9 @@ def render_scope_analytics(scope_runs):
     with col_g2:
         st.markdown("#### Attacker aggression per simulation")
         fig_line = px.line(
-            df.sort_values(by="simulation_number"),
+            df.dropna(subset=[c for c in ("simulation_number", "attacker_aggression_level")
+                              if c in df]).sort_values(by="simulation_number")
+            if "simulation_number" in df else df,
             x="simulation_number",
             y="attacker_aggression_level",
             markers=True,

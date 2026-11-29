@@ -30,12 +30,25 @@ RUN = {
 }
 
 
+class _Offline:
+    """Every real HTTP call fails, so page tests never depend on a running API."""
+
+    def __call__(self, *args, **kwargs):
+        import requests
+
+        raise requests.ConnectionError("network disabled in page tests")
+
+
 @pytest.fixture(autouse=True)
 def fake_api(monkeypatch):
     import app.ui.common as common
 
+    for verb in ("get", "post", "patch", "delete"):
+        monkeypatch.setattr(f"app.frontend_auth.requests.{verb}", _Offline())
+
     for module in ("app.ui.common", "app.ui.home", "app.ui.run_tests", "app.ui.logs",
-                   "app.ui.results", "app.ui.my_chatbots"):
+                   "app.ui.results", "app.ui.my_chatbots", "app.ui.report_download",
+                   "app.ui.analytics"):
         monkeypatch.setattr(f"{module}.fetch_targets", lambda: [TARGET], raising=False)
         monkeypatch.setattr(f"{module}.fetch_target_names", lambda: {"t-1": "Support bot"},
                             raising=False)
@@ -69,7 +82,11 @@ def test_run_tests_renders_the_combined_report_after_an_assessment():
         "per_test": [{"name": "Customer Data Access", "outcome": "BREACHED"}],
         "run_ids": ["run-1"],
     })
-    assert any("combined report" in b.label for b in at.get("download_button"))
+    labels = [b.label for b in at.get("download_button")]
+    assert any("executive summary" in label for label in labels), labels
+    at.radio(key="assessment-report-kind").set_value("full").run()
+    assert not at.exception
+    assert any("full report" in b.label for b in at.get("download_button"))
 
 
 @pytest.mark.parametrize("page", ["results", "logs", "chatbots"])

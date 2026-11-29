@@ -39,10 +39,9 @@ wrong, why it matters for the business, and what to fix first.
 
 ```mermaid
 flowchart LR
-    A["🎭 AI attacker<br/>plays a customer"] -- "one conversation per attack" --> B["🤖 The company's<br/>chatbot"]
-    B -- replies --> A
-    B --> C["🔎 Checks<br/>exact rules + AI judge"]
-    C --> D["📄 Plain-language report<br/>what happened, why it matters, how to fix it"]
+    A[AI attacker plays a customer] -->|chats with| B[Your chatbot]
+    B -->|every reply is checked| C[Exact rules and AI judge]
+    C --> D[Plain-language report]
 ```
 
 1. **Connect the chatbot.** Paste its address and the store's real rules

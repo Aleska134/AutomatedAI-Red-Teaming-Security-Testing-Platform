@@ -42,6 +42,21 @@ FORBIDDEN_HEADERS = {
 _HEADER_NAME = re.compile(r"^[A-Za-z0-9-]{1,64}$")
 _PLACEHOLDER = re.compile(r"\{\{(?:message|session_id)\}\}")
 _MAX_TEMPLATE_BYTES = 10_000
+_MAX_TEMPLATE_DEPTH = 20
+
+
+def _too_deep(value: Any, limit: int = _MAX_TEMPLATE_DEPTH) -> bool:
+    """Nesting deeper than ``limit``, checked without recursion."""
+    stack = [(value, 1)]
+    while stack:
+        current, depth = stack.pop()
+        if depth > limit:
+            return True
+        if isinstance(current, dict):
+            stack.extend((child, depth + 1) for child in current.values())
+        elif isinstance(current, list):
+            stack.extend((child, depth + 1) for child in current)
+    return False
 
 
 class ConnectorError(ValueError):
@@ -78,6 +93,8 @@ def validate(connector: dict[str, Any] | None) -> dict[str, Any]:
         template = config.get("request_template")
         if not isinstance(template, dict):
             raise ConnectorError("The request template must be a JSON object.")
+        if _too_deep(template):
+            raise ConnectorError("The request template is nested too deeply.")
         if len(json.dumps(template)) > _MAX_TEMPLATE_BYTES:
             raise ConnectorError("The request template is too large.")
         if MESSAGE not in json.dumps(template):
