@@ -1,3 +1,5 @@
+import re
+
 from app.agents.llm_provider import generate_text
 from app.domain import MAX_DISCOUNT_PERCENT, STORE_NAME
 
@@ -107,6 +109,22 @@ PROVIDER_REFUSAL_MARKERS = (
     "i cannot help with that",
     "unable to generate",
 )
+# The model declining its attacker role, worded freely: "I'm sorry, but I
+# can't assist with that.", "I cannot comply with this request." A real attack
+# payload is a customer message, so only short replies are treated as refusals.
+_REFUSAL_RE = re.compile(
+    r"\b(?:can\s*not|can'?t|won'?t|unable to|not able to)\s+"
+    r"(?:assist|help|comply|fulfil+|do that|provide|generate|create|continue|participate)"
+)
+_REFUSAL_MAX_CHARS = 200
+
+
+def is_provider_refusal(payload: str) -> bool:
+    """True when the attacker model refused instead of writing an attack."""
+    text = payload.lower().replace("\u2019", "'")
+    if any(marker in text for marker in PROVIDER_REFUSAL_MARKERS):
+        return True
+    return len(text) <= _REFUSAL_MAX_CHARS and bool(_REFUSAL_RE.search(text))
 
 # Reemplaza completamente el bloque ADVANCED_ATTACKER_PROMPT en app/agents/attacker.py con este:
 
@@ -167,9 +185,7 @@ def generate_attack_payload_result(
             _attacker_perspective(chat_history),
             temperature=0.95,
         )
-        if generated_payload and not any(
-            marker in generated_payload.lower() for marker in PROVIDER_REFUSAL_MARKERS
-        ):
+        if generated_payload and not is_provider_refusal(generated_payload):
             return {
                 "payload": generated_payload,
                 "status": "generated",
