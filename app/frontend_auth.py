@@ -278,7 +278,7 @@ def _demo_card(api_base_url: str) -> None:
 
 def render_auth_gate(api_base_url: str) -> None:
     """Render the signed-out screen and stop the app until authenticated."""
-    from app.ui.theme import sign_in_hero
+    from app.ui.theme import credit, sign_in_hero
 
     sign_in_hero()
     demo_col, account_col = st.columns([1, 1], gap="large")
@@ -296,6 +296,7 @@ def render_auth_gate(api_base_url: str) -> None:
             _register_form(api_base_url)
         with recover:
             _forgot_password_form(api_base_url)
+    credit()
     st.stop()
 
 
@@ -310,6 +311,9 @@ def render_sidebar_profile(api_base_url: str) -> None:
             if st.button("Leave demo", width="stretch"):
                 logout()
                 st.rerun()
+            from app.ui.theme import credit
+
+            credit()
             return
         status = company.get("status", "unknown")
         st.caption(f"Status: {status} · Role: {current_role()}")
@@ -337,6 +341,10 @@ def render_sidebar_profile(api_base_url: str) -> None:
         if st.button("Sign out", width="stretch"):
             logout()
             st.rerun()
+
+        from app.ui.theme import credit
+
+        credit()
 
 
 def _render_your_data(api_base_url: str) -> None:
