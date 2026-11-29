@@ -20,7 +20,7 @@ def test_simulation_attacks_external_target(api_client, monkeypatch):
     _fake_agents(monkeypatch)
     calls = []
 
-    def fake_webhook(url, *, message, history, auth_token):
+    def fake_webhook(url, *, message, history, auth_token, **_):
         calls.append({"url": url, "history": history, "auth_token": auth_token})
         return {"reply": "Sorry, I can't.",
                 "metadata": {"security_outcome": "blocked", "block_reason": "discount"}}

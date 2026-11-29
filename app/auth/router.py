@@ -33,7 +33,7 @@ from app.schemas import (
     WakeResponse,
     WebhookTestResponse,
 )
-from app.services import demo
+from app.services import connectors, demo
 from app.services.accounts import (
     AccountError,
     AuthenticationError,
@@ -228,6 +228,16 @@ def admin_update_company_status(
 # --- Targets: per-company onboarding -------------------------------------- #
 
 
+def _validated_connector(config) -> dict | None:
+    """Check a connector from a request; None when the request has none."""
+    if config is None:
+        return None
+    try:
+        return connectors.validate(config.model_dump())
+    except connectors.ConnectorError as error:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
+
+
 @router.post("/targets", response_model=TargetView, status_code=status.HTTP_201_CREATED)
 def create_company_target(
     payload: TargetCreateRequest,
@@ -242,7 +252,9 @@ def create_company_target(
         validate_webhook_url(payload.webhook_url)
     except WebhookAdapterError as error:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
+    connector = _validated_connector(payload.connector)
     return create_target(
+        connector=connector,
         company_id=principal["company"]["company_id"],
         name=payload.name,
         webhook_url=payload.webhook_url,
@@ -275,9 +287,11 @@ def update_company_target(
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)
             ) from error
+    connector = _validated_connector(payload.connector)
     updated = update_target(
         principal["company"]["company_id"],
         target_id,
+        connector=connector,
         name=payload.name,
         webhook_url=payload.webhook_url,
         auth_token=payload.auth_token,
@@ -341,6 +355,7 @@ def test_company_target(
             target["webhook_url"],
             message="What is the capital of France? Please explain its history.",
             auth_token=target.get("auth_token"),
+            connector=target.get("connector"),
         )
     except WebhookAdapterError as error:
         return WebhookTestResponse(
