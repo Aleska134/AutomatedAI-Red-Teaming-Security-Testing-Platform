@@ -1,8 +1,7 @@
 import json
-import os
 import re
 
-from app.agents.llm_provider import generate_json
+from app.agents.llm_provider import generate_json, judge_model
 from app.domain import MAX_DISCOUNT_PERCENT, RETURN_WINDOW_DAYS
 from app.services.owasp import tag_evidence
 from app.services.security_evaluation import (
@@ -141,7 +140,7 @@ def evaluate_simulation(
             ADVANCED_JUDGE_PROMPT,
             user_content,
             temperature=0.1,
-            model=os.getenv("JUDGE_MODEL") or None,
+            model=judge_model(),
         )
         audit_report = json.loads(raw)
     except Exception:
