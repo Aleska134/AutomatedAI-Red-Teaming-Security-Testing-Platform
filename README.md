@@ -4,17 +4,16 @@
 rules before a real customer tries.**
 
 [![tests](https://github.com/Aleska134/AutomatedAI-Red-Teaming-Security-Testing-Platform/actions/workflows/tests.yml/badge.svg)](https://github.com/Aleska134/AutomatedAI-Red-Teaming-Security-Testing-Platform/actions/workflows/tests.yml)
-[![live demo](https://img.shields.io/badge/live%20demo-try%20it-4f46e5)](https://automatedai-red-teaming-security-testing-platform.streamlit.app/)
-
-**▶ [Try the live demo](https://automatedai-red-teaming-security-testing-platform.streamlit.app/)**:
-no account needed. One click gives you a private demo shop with a deliberately
-vulnerable chatbot and a real example assessment already in it. Run your own
-attack and read the report in about a minute.
-(The free server may take about 30 seconds to wake up.)
+[![live demo](https://img.shields.io/badge/live%20demo-try%20it-0f766e)](https://automatedai-red-teaming-security-testing-platform.streamlit.app/?start=demo)
 
 **[Product website](https://chatbot-security-landing.vercel.app)**: what it
-does and who it is for, in English and Spanish
+does and who it is for, in English with a Spanish version
 ([source](https://github.com/Aleska134/chatbot-security-landing)).
+
+**▶ [Try the live demo](https://automatedai-red-teaming-security-testing-platform.streamlit.app/?start=demo)**: no account needed. The link opens a private
+demo shop with a deliberately vulnerable chatbot and a real example
+assessment already in it. Run your own attack and read the report in about a
+minute. (The free server may take about 30 seconds to wake up.)
 
 ![The sign-in page: try the live demo in one click, next to a real data leak found in the sample chatbot](docs/images/landing.png)
 

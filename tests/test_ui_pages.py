@@ -230,3 +230,61 @@ def test_home_shows_plain_counts_and_no_judge_score():
     labels = [m.label for m in at.metric]
     assert labels == ["Tests run", "Attacks that got through", "Attacks blocked"]
     assert not any("/ 10" in str(m.value) for m in at.metric)
+
+
+GATE = str(Path(__file__).parent / "ui" / "gate_script.py")
+
+
+def _gate(monkeypatch, start=None, demo_enabled=True):
+    from app import frontend_auth
+
+    frontend_auth._demo_available.clear()
+    posts = []
+
+    def fake_get(url, **kwargs):
+        return _FakeResponse({"enabled": demo_enabled})
+
+    def fake_post(url, **kwargs):
+        posts.append(url)
+        return _FakeResponse({"access_token": "demo-token", "role": "company",
+                              "company": {"name": "Demo shop"}}, status_code=201)
+
+    monkeypatch.setattr("app.frontend_auth.requests.get", fake_get)
+    monkeypatch.setattr("app.frontend_auth.requests.post", fake_post)
+    at = AppTest.from_file(GATE, default_timeout=60)
+    if start:
+        at.query_params["start"] = start
+    at.run()
+    return at, posts
+
+
+def test_a_demo_link_from_the_website_opens_a_demo_shop_at_once(monkeypatch):
+    at, posts = _gate(monkeypatch, start="demo")
+    assert posts == ["http://api.test/api/v1/auth/demo"]
+    assert at.session_state["access_token"] == "demo-token"
+    # Reloading must not create a second demo shop.
+    assert "start" not in at.query_params
+
+
+def test_without_the_link_nothing_starts_by_itself(monkeypatch):
+    at, posts = _gate(monkeypatch)
+    assert posts == [] and "access_token" not in at.session_state
+
+
+def test_demo_link_does_nothing_when_demos_are_off(monkeypatch):
+    at, posts = _gate(monkeypatch, start="demo", demo_enabled=False)
+    assert posts == [] and not at.exception
+
+
+def test_a_signup_link_renders_the_page_without_starting_a_demo(monkeypatch):
+    from app import frontend_auth
+
+    assert frontend_auth.ARRIVAL_INTENTS == ("demo", "signup")
+    at, posts = _gate(monkeypatch, start="signup")
+    assert posts == [] and not at.exception
+    assert at.tabs[1].label == "Create account"
+
+
+def test_unknown_start_values_are_ignored(monkeypatch):
+    at, posts = _gate(monkeypatch, start="<script>")
+    assert posts == [] and not at.exception
