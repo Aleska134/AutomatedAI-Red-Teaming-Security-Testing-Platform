@@ -58,15 +58,17 @@ flowchart LR
    is done.
 3. **Read the report.** Every finding is either **proven by an exact rule**
    (for example, a discount above the store's maximum) or **flagged by an AI
-   judge that must quote the chatbot word for word**. The report opens with
-   the bottom line and what to fix first.
+   judge that must quote the chatbot word for word**. The executive summary
+   fits on two pages: overall risk, business impact, what to fix first, and
+   each finding with the chatbot's own words. The full report adds every
+   conversation for engineers.
 
-![Home: the chatbot is at risk, with tests run, attacks that got through and attacks blocked](docs/images/home.png)
+![Home in the live demo: an example assessment of the sample chatbot, at risk, with tests run, attacks that got through and attacks blocked](docs/images/home.png)
 
 <details>
-<summary><strong>See a report</strong> (click to expand)</summary>
+<summary><strong>See the executive summary</strong> (click to expand)</summary>
 
-![A report: the bottom line, business impact, what to fix first, then each test with the conversation and highlighted evidence](docs/images/report.png)
+![Page one of the executive summary: overall risk High, 8 of 11 attacks succeeded, business impact, priority actions and results by test](docs/images/report.png)
 
 </details>
 
@@ -105,7 +107,7 @@ deployment. It shows:
   a [product roadmap](docs/ROADMAP.md).
 - **Privacy by design:** no trackers or third-party requests, data export and
   account deletion, and a documented data inventory ([PRIVACY.md](docs/PRIVACY.md)).
-- **Quality:** 680+ automated tests on the platform and 105 on the reference
+- **Quality:** 707 automated tests on the platform and 105 on the reference
   chatbot, linting, and CI on every pull request. That includes tests that
   render the real dashboard pages.
 
