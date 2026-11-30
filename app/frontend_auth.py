@@ -276,9 +276,28 @@ def _demo_card(api_base_url: str) -> None:
             _start_demo(api_base_url)
 
 
+# Links from the product website say what the visitor came for:
+# ?start=demo opens a demo shop at once, ?start=signup opens the sign-up form.
+ARRIVAL_INTENTS = ("demo", "signup")
+
+
+def arrival_intent() -> str | None:
+    value = st.query_params.get("start")
+    return value if value in ARRIVAL_INTENTS else None
+
+
 def render_auth_gate(api_base_url: str) -> None:
     """Render the signed-out screen and stop the app until authenticated."""
     from app.ui.theme import credit, sign_in_brand, sign_in_example, sign_in_intro
+
+    intent = arrival_intent()
+    if intent == "demo":
+        # Drop it from the address first: reloading the page must not create
+        # another demo shop. On success _start_demo signs in and reruns; on
+        # failure the visitor sees the error above the normal page.
+        del st.query_params["start"]
+        if _demo_available(api_base_url):
+            _start_demo(api_base_url)
 
     # The website explains the product; this page is the way in. The demo
     # comes first, next to a real result that differs from the website's.
@@ -291,7 +310,10 @@ def render_auth_gate(api_base_url: str) -> None:
         sign_in_example()
     with account_col:
         st.markdown("##### Company account")
-        sign_in, create, recover = st.tabs(["Sign in", "Create account", "Forgot password"])
+        sign_in, create, recover = st.tabs(
+            ["Sign in", "Create account", "Forgot password"],
+            default="Create account" if intent == "signup" else "Sign in",
+        )
         with sign_in:
             _login_form(api_base_url)
         with create:
