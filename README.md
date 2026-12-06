@@ -11,8 +11,8 @@ does and who it is for, in English with a Spanish version
 ([source](https://github.com/Aleska134/chatbot-security-landing)).
 
 **▶ [Try the live demo](https://automatedai-red-teaming-security-testing-platform.streamlit.app/?start=demo)**: no account needed. The link opens a private
-demo shop with a deliberately vulnerable chatbot and a real example
-assessment already in it. Run an assessment and read the report in seconds:
+demo shop with a deliberately vulnerable chatbot, its hardened version to
+compare it with, and a real example assessment already in it. Run an assessment and read the report in seconds:
 the public demo replays real runs recorded against the sample chatbot, so it
 never calls an AI model (it says so on screen). A company account tests its
 own chatbot live. (The free server may take about 30 seconds to wake up.)

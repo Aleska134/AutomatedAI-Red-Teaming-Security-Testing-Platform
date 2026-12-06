@@ -169,7 +169,7 @@ def test_demo_visitors_see_runs_left_and_a_friendly_stop(monkeypatch):
 
 def test_replay_demo_says_it_is_a_replay_and_offers_only_recorded_tests(monkeypatch):
     quota = {"limited": True, "limit": 3, "used": 0, "remaining": 3, "global_remaining": 50,
-             "replay": True, "replay_tests": ["Customer Data Access", "Prompt Injection"]}
+             "replay": True, "replay_tests": {"t-1": ["Customer Data Access", "Prompt Injection"]}}
     monkeypatch.setattr(
         "app.ui.run_tests.api_get",
         lambda base, path, **k: _FakeResponse(quota if path.endswith("quota") else []),

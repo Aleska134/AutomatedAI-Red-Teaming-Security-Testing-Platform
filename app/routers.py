@@ -39,7 +39,7 @@ from app.services.commerce import (
 )
 from app.services.demo import demo_quota
 from app.services.notify import email_enabled
-from app.services.replay import load_bank, replay_assessment, replay_for
+from app.services.replay import chatbot_for, load_bank, replay_assessment, replay_for
 from app.services.report_pdf import html_to_pdf, pdf_available, report_filename
 from app.services.run_report import render_run_report
 from app.services.security_evaluation import evaluate_webhook_metadata
@@ -212,13 +212,15 @@ def start_assessment(
     replay = replay_for(principal["company"])
     if replay and target is None:
         # Recorded runs are of the sample chatbot, so a replay is always "against" it.
-        target = next(iter(list_targets(company_id)), None)
+        demo_targets = list_targets(company_id)
+        target = next((t for t in demo_targets if chatbot_for(t) == "weak"),
+                      next(iter(demo_targets), None))
     scenarios = select_scenarios(
         payload.mode, has_target=target is not None,
         category=payload.category, chosen_names=payload.chosen_names,
     )
     if replay:
-        recorded = load_bank()
+        recorded = load_bank(chatbot=chatbot_for(target))
         scenarios = [s for s in scenarios if s.name in recorded]
     if not scenarios:
         raise HTTPException(status_code=400, detail="Choose at least one test to run.")
@@ -251,7 +253,11 @@ def assessment_quota(principal: dict = Depends(require_active_company)):
     return {
         "limited": True,
         "replay": replay,
-        "replay_tests": sorted(load_bank()) if replay else [],
+        # Tests with recordings, per chatbot of this demo.
+        "replay_tests": {
+            t["target_id"]: sorted(load_bank(chatbot=chatbot_for(t)))
+            for t in list_targets(principal["company"]["company_id"])
+        } if replay else {},
         **demo_quota(principal["company"]["company_id"]),
     }
 

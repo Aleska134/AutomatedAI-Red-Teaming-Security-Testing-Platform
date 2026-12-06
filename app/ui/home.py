@@ -3,7 +3,11 @@
 import streamlit as st
 
 from app.frontend_auth import api_post, humanize_error, is_demo
-from app.services.demo_shop import DEMO_BUSINESS_RULES, DEMO_CHATBOT_NAME
+from app.services.demo_shop import (
+    DEMO_BUSINESS_RULES,
+    DEMO_CHATBOT_NAME,
+    DEMO_HARDENED_CHATBOT_NAME,
+)
 from app.services.merchant_reporting import build_merchant_report
 from app.services.timefmt import format_timestamp, run_time
 from app.ui import nav
@@ -109,8 +113,14 @@ def render(simulations_data):
     if all(isinstance(r, dict) and r.get("example") is True for r in simulations_data):
         st.info(
             "**This is an example.** Before you run anything, here is a full assessment we "
-            "ran on the sample chatbot. Run your own test to watch an attack happen live.",
+            "ran on the sample chatbot. Run a test to see the attacks for yourself.",
             icon=":material/lightbulb:",
+        )
+    if is_demo() and any(t.get("name") == DEMO_HARDENED_CHATBOT_NAME for t in fetch_targets()):
+        st.caption(
+            f"Your demo also has **{DEMO_HARDENED_CHATBOT_NAME}**: the same shop bot with "
+            "code guards on. Run the same test on both and compare them under "
+            "Results → Compare chatbots."
         )
     st.markdown(
         f"<div class='status-card' style='--status:{color}'>"
