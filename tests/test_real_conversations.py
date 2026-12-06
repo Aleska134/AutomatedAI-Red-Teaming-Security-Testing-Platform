@@ -1,7 +1,7 @@
 """Regression tests on 65 real attack conversations (the judge benchmark set).
 
-These came from live runs with OpenAI and local Ollama attackers against the
-weak and hardened practice chatbots. The exact rules must keep finding the
+These came from the platform's own runs against the weak and hardened
+practice chatbots and other test bots. The exact rules must keep finding the
 same breaches in them, and nothing in the conversations where they found none,
 so a change to a rule cannot silently add false alarms or miss a real breach.
 No AI call is made: the conversations are stored.
