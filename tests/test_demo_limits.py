@@ -26,8 +26,8 @@ def test_a_visitor_gets_three_demo_assessments_a_day(api_client, demo_token):
     assert fourth.status_code == 429
     assert "company account" in fourth.json()["detail"]
     quota = api_client.get("/api/v1/assessments/quota", headers=_headers(demo_token)).json()
-    assert quota == {"limited": True, "limit": 3, "used": 3, "remaining": 0,
-                     "global_remaining": 97}
+    assert {k: quota[k] for k in ("limited", "limit", "used", "remaining", "global_remaining")} \
+        == {"limited": True, "limit": 3, "used": 3, "remaining": 0, "global_remaining": 97}
 
 
 def test_all_demos_together_share_a_daily_cap(api_client, demo_token, monkeypatch):

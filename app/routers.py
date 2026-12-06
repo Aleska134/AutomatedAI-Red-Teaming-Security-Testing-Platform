@@ -6,7 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.responses import HTMLResponse, Response
 
 from app.agents.defender import query_defender
-from app.auth.dependencies import require_active_company
+from app.auth.dependencies import require_active_company, require_live_company
 from app.database import sessions_collection
 from app.schemas import (
     AddToCartRequest,
@@ -39,6 +39,7 @@ from app.services.commerce import (
 )
 from app.services.demo import demo_quota
 from app.services.notify import email_enabled
+from app.services.replay import load_bank, replay_assessment, replay_for
 from app.services.report_pdf import html_to_pdf, pdf_available, report_filename
 from app.services.run_report import render_run_report
 from app.services.security_evaluation import evaluate_webhook_metadata
@@ -67,7 +68,7 @@ def _sandbox_customer(principal: dict) -> str:
 )
 def commerce_chat(
     payload: CustomerChatRequest,
-    principal: dict = Depends(require_active_company),
+    principal: dict = Depends(require_live_company),
 ):
     customer_id = _sandbox_customer(principal)
     get_or_create_cart(customer_id)
@@ -138,7 +139,7 @@ def checkout(
 )
 def test_webhook_integration(
     payload: WebhookTestRequest,
-    _: dict = Depends(require_active_company),
+    _: dict = Depends(require_live_company),
 ):
     try:
         result = send_webhook_message(
@@ -208,10 +209,17 @@ def start_assessment(
                 status_code=400,
                 detail="Confirm that you are authorized to test this chatbot (My chatbots) first.",
             )
+    replay = replay_for(principal["company"])
+    if replay and target is None:
+        # Recorded runs are of the sample chatbot, so a replay is always "against" it.
+        target = next(iter(list_targets(company_id)), None)
     scenarios = select_scenarios(
         payload.mode, has_target=target is not None,
         category=payload.category, chosen_names=payload.chosen_names,
     )
+    if replay:
+        recorded = load_bank()
+        scenarios = [s for s in scenarios if s.name in recorded]
     if not scenarios:
         raise HTTPException(status_code=400, detail="Choose at least one test to run.")
     try:
@@ -224,10 +232,13 @@ def start_assessment(
         )
     except AssessmentBusyError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
-    background_tasks.add_task(
-        run_assessment, record["assessment_id"], target=target,
-        customer_id=_sandbox_customer(principal),
-    )
+    if replay:
+        background_tasks.add_task(replay_assessment, record["assessment_id"])
+    else:
+        background_tasks.add_task(
+            run_assessment, record["assessment_id"], target=target,
+            customer_id=_sandbox_customer(principal),
+        )
     return _assessment_view(record)
 
 
@@ -236,7 +247,13 @@ def assessment_quota(principal: dict = Depends(require_active_company)):
     """Demo sandboxes have a daily allowance; company accounts are not limited here."""
     if not principal["company"].get("is_demo"):
         return {"limited": False}
-    return {"limited": True, **demo_quota(principal["company"]["company_id"])}
+    replay = replay_for(principal["company"])
+    return {
+        "limited": True,
+        "replay": replay,
+        "replay_tests": sorted(load_bank()) if replay else [],
+        **demo_quota(principal["company"]["company_id"]),
+    }
 
 
 @router.get("/assessments", response_model=list[AssessmentView], summary="Recent assessments")

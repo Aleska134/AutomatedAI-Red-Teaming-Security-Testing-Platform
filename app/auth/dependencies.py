@@ -73,3 +73,20 @@ def require_active_company(
             detail="This company account is not active yet.",
         )
     return principal
+
+
+REPLAY_DEMO_MESSAGE = (
+    "The public demo replays real recorded tests of the sample chatbot, so it never "
+    "calls an AI model. Create a company account to test your own chatbot live."
+)
+
+
+def require_live_company(
+    principal: dict[str, Any] = Depends(require_active_company),
+) -> dict[str, Any]:
+    """For actions that reach a live chatbot or AI model: not in a replay demo."""
+    from app.services.replay import replay_for
+
+    if replay_for(principal["company"]):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=REPLAY_DEMO_MESSAGE)
+    return principal

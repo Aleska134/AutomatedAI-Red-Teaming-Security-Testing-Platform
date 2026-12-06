@@ -7,6 +7,8 @@ os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(
     tempfile.mkdtemp(prefix="redteam-tests-"), "test.db"
 )
 os.environ.setdefault("APP_ENV", "development")
+os.environ["REPLAY_SECONDS_PER_TEST"] = "0"  # replayed demo tests finish at once
+os.environ.pop("DEMO_LIVE", None)
 
 import uuid
 

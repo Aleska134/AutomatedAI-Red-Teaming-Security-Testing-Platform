@@ -7,6 +7,7 @@ from app.auth.dependencies import (
     get_current_principal,
     require_active_company,
     require_admin,
+    require_live_company,
 )
 from app.auth.rate_limit import (
     demo_limiter,
@@ -272,7 +273,7 @@ def _validated_connector(config) -> dict | None:
 @router.post("/targets", response_model=TargetView, status_code=status.HTTP_201_CREATED)
 def create_company_target(
     payload: TargetCreateRequest,
-    principal: dict = Depends(require_active_company),
+    principal: dict = Depends(require_live_company),
 ):
     if not payload.authorization_confirmed:
         raise HTTPException(
@@ -306,7 +307,7 @@ def list_company_targets(principal: dict = Depends(require_active_company)):
 def update_company_target(
     target_id: str,
     payload: TargetUpdateRequest,
-    principal: dict = Depends(require_active_company),
+    principal: dict = Depends(require_live_company),
 ):
     """Update a saved target in place. Scoped to the company (a tenant can only
     edit its own targets). Omitted fields are left unchanged; an empty
@@ -374,7 +375,7 @@ def wake_company_target(
 @router.post("/targets/{target_id}/test", response_model=WebhookTestResponse)
 def test_company_target(
     target_id: str,
-    principal: dict = Depends(require_active_company),
+    principal: dict = Depends(require_live_company),
 ):
     company_id = principal["company"]["company_id"]
     target = get_target(company_id, target_id)

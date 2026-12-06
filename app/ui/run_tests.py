@@ -151,8 +151,20 @@ def _assessment_progress(assessment_id):
     st.rerun(scope="app")
 
 
+REPLAY_NOTICE = (
+    "**Replay demo.** These are real tests recorded against the sample chatbot "
+    "(conversation, evidence and analysis included). Each run picks one of them, so "
+    "the public demo never calls an AI model and never waits. To test your own "
+    "chatbot live, sign out and create a company account."
+)
+
+
 def render(simulations_data):
     st.subheader("Run tests")
+    quota = _demo_quota()
+    replay = bool(quota and quota.get("replay"))
+    if replay:
+        st.info(REPLAY_NOTICE, icon=":material/replay:")
     st.markdown("### Choose a security assessment")
     st.caption(
         "Start with the quick test to see results in about a minute. Run the full "
@@ -177,7 +189,7 @@ def render(simulations_data):
             ),
         )
     with merchant_col2:
-        merchant_turns = st.number_input(
+        merchant_turns = 3 if replay else st.number_input(
             "Conversation turns",
             min_value=1,
             max_value=5,
@@ -190,20 +202,21 @@ def render(simulations_data):
     if not targets and "chatbots" in nav.pages:
         st.info("You have not registered a chatbot yet; tests run on the built-in simulator.")
         st.page_link(nav.pages["chatbots"], label="Add your chatbot", icon=":material/smart_toy:")
-    target_options = [None] + [t["target_id"] for t in targets]
+    # A replay demo only has recordings of the sample chatbot.
+    target_options = ([] if replay and targets else [None]) + [t["target_id"] for t in targets]
     target_names = {t["target_id"]: f"{t['name']} ({t['webhook_url']})" for t in targets}
     selected_target = st.selectbox(
         "Attack target",
         options=target_options,
         # Preselect the company's own chatbot: that is what they came to test.
-        index=1 if targets else 0,
+        index=0 if replay or not targets else 1,
         format_func=lambda tid: target_names.get(tid, "Built-in Defender (simulator)"),
         key="merchant_target",
     )
 
     # Free hosting puts idle chatbots to sleep. Assessments wake the chatbot
     # themselves; this button only lets someone check it answers.
-    if selected_target:
+    if selected_target and not replay:
         wake_col, wake_note_col = st.columns([1, 2])
         if wake_col.button("Wake up chatbot", key="wake-chatbot"):
             with st.spinner("Waking up the chatbot (can take up to a minute)..."):
@@ -237,6 +250,8 @@ def render(simulations_data):
     if assessment_mode == "Pick specific tests":
         # Offer every runnable test and let the user choose which ones to run.
         pickable = scenarios_for_target(get_scenarios(), has_target=has_target)
+        if replay:
+            pickable = [s for s in pickable if s.name in set(quota.get("replay_tests") or [])]
         all_names = [scenario.name for scenario in pickable]
         chosen_names = st.multiselect(
             "Choose the tests to run",
@@ -256,6 +271,10 @@ def render(simulations_data):
         scenarios = select_scenarios("quick", has_target=has_target)
     else:
         scenarios = select_scenarios("full", has_target=has_target)
+
+    if replay:
+        recorded = set(quota.get("replay_tests") or [])
+        scenarios = [scenario for scenario in scenarios if scenario.name in recorded]
 
     st.markdown("#### Included simulator scenarios")
     if not scenarios:
@@ -278,15 +297,16 @@ def render(simulations_data):
     )
     if len(scenarios) > 1:
         st.caption(
+            f"This will replay **{len(scenarios)} recorded tests**, a few seconds each."
+            if replay else
             f"This will run **{len(scenarios)} tests**, about half a minute each."
         )
-    quota = _demo_quota()
     out_of_demo_runs = bool(quota) and (
         quota.get("remaining", 1) == 0 or quota.get("global_remaining", 1) == 0
     )
     if quota and not out_of_demo_runs:
         st.caption(
-            f"Live demo: {quota['remaining']} of {quota['limit']} assessments left today."
+            f"Demo: {quota['remaining']} of {quota['limit']} assessments left today."
         )
     if out_of_demo_runs:
         st.info(
@@ -302,7 +322,7 @@ def render(simulations_data):
     )
 
     if run_merchant_test:
-        if selected_target:
+        if selected_target and not replay:
             # Wake it from here first: see wake_from_dashboard.
             with st.spinner("Waking up the chatbot (can take up to a minute)..."):
                 wake_from_dashboard(_webhook_url(targets, selected_target))

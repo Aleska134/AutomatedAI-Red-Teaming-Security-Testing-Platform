@@ -595,6 +595,27 @@ python scripts/build_demo_examples.py --api <API URL>/api/v1 \
 
 Review the file before committing it: every visitor sees it.
 
+**Replay mode (default for the demo).** A demo visitor's assessment does not
+call any model or chatbot. For each test, `app/services/replay.py` picks one of
+several real runs recorded against the sample chatbot
+(`app/services/replay_bank.json`), preferring ones this sandbox has not seen,
+and stores it as a new run marked `replay: True`, a few seconds apart
+(`REPLAY_SECONDS_PER_TEST`, default 4) so progress looks like a live run. The
+conversation, evidence and analysis are the recorded ones. The dashboard says
+it is a replay (a notice on Run tests, a *Replay* badge in History) and only
+offers tests that have recordings. Endpoints that would reach a live chatbot or
+model (adding or testing a chatbot, the webhook test, the commerce chat) answer
+403 for a replay demo. Company accounts always run live; `DEMO_LIVE=true` turns
+live demo runs back on. To rebuild the bank from finished runs in the database
+in `DATABASE_URL`:
+
+```bash
+python scripts/build_replay_bank.py --target "intentionally vulnerable" --include-examples
+```
+
+It keeps only complete runs whose every attack message came from the attacker
+model, with the judge's analysis.
+
 ## Deploy (free tier)
 
 The platform splits cleanly into three free-tier pieces: the **FastAPI backend**

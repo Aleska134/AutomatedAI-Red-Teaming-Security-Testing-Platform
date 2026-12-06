@@ -65,6 +65,7 @@ def build_groups(runs: list[dict], assessments: list[dict], names: dict) -> list
             "when": assessment.get("created_at") or run_time(members[0]),
             "runs": members,
             "example": bool(assessment.get("example")),
+            "replay": bool(assessment.get("replay")) or all(r.get("replay") is True for r in members),
             "single_tests": False,
         })
     loose: dict = defaultdict(list)
@@ -79,6 +80,7 @@ def build_groups(runs: list[dict], assessments: list[dict], names: dict) -> list
             "when": max(str(run_time(r) or "") for r in members),
             "runs": members,
             "example": all(r.get("example") is True for r in members),
+            "replay": all(r.get("replay") is True for r in members),
             "single_tests": True,
         })
     return sorted(groups, key=lambda g: str(g["when"] or ""), reverse=True)
@@ -99,13 +101,19 @@ def _when(value) -> str:
     return format_timestamp(value, viewer_timezone(), with_year=False) if value else ""
 
 
+def _badge(group: dict, sep: str) -> str:
+    if group.get("example"):
+        return f"{sep}:blue-badge[Example]"
+    return f"{sep}:violet-badge[Replay]" if group.get("replay") else ""
+
+
 def render_list(groups: list[dict]) -> None:
     for group in groups:
         with st.container(border=True):
             text_col, button_col = st.columns([5, 1], vertical_alignment="center")
             with text_col:
                 label = "Tests run one by one" if group["single_tests"] else "Assessment"
-                example = " · :blue-badge[Example]" if group["example"] else ""
+                example = _badge(group, " · ")
                 st.markdown(f"**{group['title']}**{example}")
                 st.caption(f"{label} · {_when(group['when'])}")
                 st.markdown(_summary(group["runs"]))
@@ -218,13 +226,19 @@ def render_group(group: dict) -> None:
     if st.button("All assessments", icon=":material/arrow_back:", key="history-back"):
         st.session_state.pop(OPEN_KEY, None)
         st.rerun()
-    example = " :blue-badge[Example]" if group["example"] else ""
+    example = _badge(group, " ")
     st.markdown(f"### {group['title']}{example}")
     st.caption(_when(group["when"]))
     if group["example"]:
         st.info(
             "This is an example: a full assessment we ran on the sample chatbot so you "
-            "can see a complete result. Run your own test to watch it happen live."
+            "can see a complete result. Run a test to see more."
+        )
+    elif group.get("replay"):
+        st.info(
+            "This is a replay: each test shows a real run recorded against the sample "
+            "chatbot, with its real conversation, evidence and analysis. The public "
+            "demo replays recordings so it never calls an AI model."
         )
     st.markdown(_summary(group["runs"]))
 
