@@ -109,6 +109,15 @@ class AssessmentRecord(SQLModel, table=True):
     data: dict = _json_column()
 
 
+class FeedbackRecord(SQLModel, table=True):
+    """Voluntary feedback someone sent from the dashboard."""
+    __tablename__ = "feedback"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    feedback_id: str = Field(unique=True, index=True)
+    company_id: str = Field(index=True)
+    data: dict = _json_column()
+
+
 class Collection:
     """Dict-in/dict-out access to one table, filtered by its key columns."""
 
@@ -227,6 +236,7 @@ companies_collection = Collection(CompanyRecord)
 users_collection = Collection(UserRecord)
 targets_collection = Collection(TargetRecord)
 assessments_collection = Collection(AssessmentRecord)
+feedback_collection = Collection(FeedbackRecord)
 
 
 def init_database() -> None:

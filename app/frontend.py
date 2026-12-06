@@ -16,7 +16,7 @@ from app.frontend_auth import (  # noqa: E402 - needs sys.path tweak above
     render_auth_gate,
     render_sidebar_profile,
 )
-from app.ui import guide, home, my_chatbots, nav, results, run_tests  # noqa: E402
+from app.ui import feedback, guide, home, my_chatbots, nav, results, run_tests  # noqa: E402
 from app.ui.common import API_BASE_URL, fetch_all_simulations  # noqa: E402
 from app.ui.theme import apply_theme, brand_bar  # noqa: E402
 
@@ -43,7 +43,7 @@ if current_role() != "admin" and current_company().get("status") != "active":
     st.info(
         "Your company account is waiting for an administrator to approve it. "
         "Until then you cannot connect chatbots or run tests. Want to look around "
-        "now? Sign out and choose **Try the live demo**."
+        "now? Sign out and choose **Try the demo**."
     )
     st.stop()
 
@@ -73,6 +73,7 @@ nav.pages.update(
     results=st.Page(_page(results), title="Results", icon=":material/insights:", url_path="results"),
     chatbots=st.Page(_page(my_chatbots), title="My chatbots", icon=":material/smart_toy:", url_path="chatbots"),
     help=st.Page(_page(guide), title="Help", icon=":material/help:", url_path="help"),
+    feedback=st.Page(_page(feedback), title="Feedback", icon=":material/rate_review:", url_path="feedback"),
 )
 if current_role() == "admin":
     nav.pages["admin"] = st.Page(_admin_page, title="Admin", icon=":material/admin_panel_settings:", url_path="admin")

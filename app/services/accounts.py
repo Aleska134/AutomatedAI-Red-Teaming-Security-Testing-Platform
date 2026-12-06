@@ -17,6 +17,7 @@ from app.auth.security import hash_password, verify_password
 from app.database import (
     assessments_collection,
     companies_collection,
+    feedback_collection,
     sessions_collection,
     targets_collection,
     users_collection,
@@ -280,11 +281,13 @@ def export_company_data(company_id: str) -> dict[str, Any]:
         "assessments": [
             _without_secrets(a) for a in assessments_collection.find(company_id=company_id)
         ],
+        "feedback": [dict(f) for f in feedback_collection.find(company_id=company_id)],
     }
 
 
 def delete_company_data(company_id: str) -> None:
-    """Erase a company and everything it owns (test runs, chatbots, users)."""
+    """Erase a company and everything it owns (test runs, chatbots, users, feedback)."""
+    feedback_collection.remove(company_id=company_id)
     sessions_collection.remove(company_id=company_id)
     assessments_collection.remove(company_id=company_id)
     targets_collection.remove(company_id=company_id)

@@ -216,6 +216,8 @@ includes the company id and role.
 | `POST` | `/api/v1/auth/reset-password` | Reset password with a token |
 | `GET` | `/api/v1/admin/companies` | List companies (admin only) |
 | `POST` | `/api/v1/admin/companies/{id}/status` | Activate/suspend a company (admin only) |
+| `POST` | `/api/v1/feedback` | Send voluntary feedback: rating 1–5, message, optional contact email (5 per hour per company; emails the admin) |
+| `GET` | `/api/v1/admin/feedback` | Read feedback, newest first (admin only) |
 | `POST` | `/api/v1/targets` | Register a reusable chatbot target (requires `"authorization_confirmed": true`; who and when are recorded) |
 | `GET` | `/api/v1/targets` | List this company's targets |
 | `PATCH` | `/api/v1/targets/{id}` | Update a saved target (name, URL, token, business rules) |

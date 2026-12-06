@@ -312,3 +312,18 @@ def test_a_signup_link_renders_the_page_without_starting_a_demo(monkeypatch):
 def test_unknown_start_values_are_ignored(monkeypatch):
     at, posts = _gate(monkeypatch, start="<script>")
     assert posts == [] and not at.exception
+
+
+def test_feedback_is_optional_and_sends_rating_and_message(monkeypatch):
+    sent = []
+    monkeypatch.setattr("app.ui.feedback.api_post",
+                        lambda base, path, json=None, **k: sent.append((path, json)) or _FakeResponse({}, 201))
+    at = _render("feedback", [])
+    assert any("optional" in m.value for m in at.markdown)
+    at.button[0].click().run()  # nothing filled in: nothing sent
+    assert not sent and any("rating or a few words" in w.value for w in at.warning)
+    at.text_area(key="feedback-message").input("The report was clear.")
+    at.button[0].click().run()
+    assert sent == [("/feedback", {"rating": None, "message": "The report was clear.",
+                                   "contact_email": None, "page": "feedback"})]
+    assert any("Thank you" in s.value for s in at.success)
