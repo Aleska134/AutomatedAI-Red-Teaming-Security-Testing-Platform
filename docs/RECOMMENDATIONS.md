@@ -117,8 +117,11 @@ Streamlit Community Cloud and Postgres on Neon. Setup steps are in the
 - **Config vars, never committed:** `APP_ENV=production`, `JWT_SECRET_KEY`
   (32+ chars), `TARGET_ENCRYPTION_KEY`, `DATABASE_URL`, LLM API keys and
   `ADMIN_EMAIL`/`ADMIN_PASSWORD`. Keep `ALLOW_PRIVATE_WEBHOOKS` unset.
-- **Demo safety:** spending limits on LLM API keys, plus daily limits on
-  demo assessments (`DEMO_DAILY_ASSESSMENTS`, `DEMO_GLOBAL_DAILY_ASSESSMENTS`).
+- **Demo safety:** the public demo replays recorded runs and never calls an
+  AI model, so anonymous visitors cannot spend API credit (`DEMO_LIVE=true`
+  turns live demo runs back on). Also: spending limits on LLM API keys, plus
+  daily limits on demo assessments (`DEMO_DAILY_ASSESSMENTS`,
+  `DEMO_GLOBAL_DAILY_ASSESSMENTS`).
 
 ## Keep it maintainable
 

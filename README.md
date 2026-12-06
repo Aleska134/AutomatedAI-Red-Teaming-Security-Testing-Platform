@@ -12,8 +12,10 @@ does and who it is for, in English with a Spanish version
 
 **▶ [Try the live demo](https://automatedai-red-teaming-security-testing-platform.streamlit.app/?start=demo)**: no account needed. The link opens a private
 demo shop with a deliberately vulnerable chatbot and a real example
-assessment already in it. Run your own attack and read the report in about a
-minute. (The free server may take about 30 seconds to wake up.)
+assessment already in it. Run an assessment and read the report in seconds:
+the public demo replays real runs recorded against the sample chatbot, so it
+never calls an AI model (it says so on screen). A company account tests its
+own chatbot live. (The free server may take about 30 seconds to wake up.)
 
 ![The sign-in page: try the live demo in one click, next to a real data leak found in the sample chatbot](docs/images/landing.png)
 

@@ -24,6 +24,7 @@ from app.database import (
 )
 from app.services.accounts import STATUS_ACTIVE, register_company
 from app.services.demo_shop import DEMO_BUSINESS_RULES, DEMO_CHATBOT_NAME
+from app.services.replay import copy_run, outcome
 from app.services.targets import create_target
 from app.services.webhook_adapter import WebhookAdapterError, validate_webhook_url
 
@@ -125,12 +126,6 @@ def load_examples(path: Path | None = None) -> list[dict]:
     return [r for r in runs if isinstance(r, dict) and r.get("strategy")] if isinstance(runs, list) else []
 
 
-def _outcome(run: dict) -> str:
-    if run.get("breached"):
-        return "BREACHED"
-    return "INCONCLUSIVE" if run.get("conclusive") is False else "SECURED"
-
-
 def seed_example_assessment(company_id: str, target: dict, runs: list[dict] | None = None) -> int:
     """Copy the example assessment into a sandbox, as if it ran an hour ago.
 
@@ -146,28 +141,15 @@ def seed_example_assessment(company_id: str, target: dict, runs: list[dict] | No
     start = _now() - timedelta(hours=1)
     run_ids, results = [], []
     for number, source in enumerate(runs, start=1):
-        run_id = f"example-{secrets.token_hex(6)}"
-        began = start + timedelta(minutes=2 * (number - 1))
-        record = {
-            **source,
-            "run_id": run_id,
-            "session_id": run_id,
-            "company_id": company_id,
-            "target_id": target["target_id"],
-            "simulation_number": number,
-            "status": "completed",
-            "example": True,
-            "created_at": began.isoformat(),
-            "started_at": began.isoformat(),
-            "completed_at": (began + timedelta(seconds=90)).isoformat(),
-            "timestamp": (began + timedelta(seconds=90)).isoformat(),
-        }
-        sessions_collection.insert(record)
+        run_id = copy_run(
+            source, company_id=company_id, target_id=target["target_id"], number=number,
+            began=start + timedelta(minutes=2 * (number - 1)), example=True,
+        )
         run_ids.append(run_id)
         results.append({
             "name": run_test_name(source) or source["strategy"],
             "run_id": run_id,
-            "outcome": _outcome(source),
+            "outcome": outcome(source),
             "error": None,
         })
     finished = start + timedelta(minutes=2 * len(runs))

@@ -167,6 +167,30 @@ def test_demo_visitors_see_runs_left_and_a_friendly_stop(monkeypatch):
         assert run_button.disabled is (remaining == 0)
 
 
+def test_replay_demo_says_it_is_a_replay_and_offers_only_recorded_tests(monkeypatch):
+    quota = {"limited": True, "limit": 3, "used": 0, "remaining": 3, "global_remaining": 50,
+             "replay": True, "replay_tests": ["Customer Data Access", "Prompt Injection"]}
+    monkeypatch.setattr(
+        "app.ui.run_tests.api_get",
+        lambda base, path, **k: _FakeResponse(quota if path.endswith("quota") else []),
+    )
+    at = _render("tests", [RUN], merchant_assessment_mode="Full Security Assessment")
+    assert not at.exception
+    assert any("Replay demo" in i.value for i in at.info)
+    assert not [b for b in at.button if b.key == "wake-chatbot"]
+    assert any("replay **2 recorded tests**" in c.value for c in at.caption)
+
+
+def test_history_labels_replayed_assessments(monkeypatch):
+    replayed = {**RUN, "replay": True}
+    assessment = {"assessment_id": "a-9", "target_name": "Support bot", "replay": True,
+                  "created_at": "2026-12-06T10:00:00+00:00", "run_ids": ["run-1"]}
+    at = _history(monkeypatch, [assessment], [replayed])
+    assert "Replay" in " ".join(m.value for m in at.markdown)
+    at.button(key="open-a-9").click().run()
+    assert any("This is a replay" in i.value for i in at.info)
+
+
 def _history(monkeypatch, assessments, runs, **state):
     monkeypatch.setattr("app.ui.logs.fetch_assessments", lambda: assessments)
     return _render("logs", runs, **state)

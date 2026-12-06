@@ -58,6 +58,10 @@ itself is secure; a security tool with security holes undermines itself.
 - [x] One-click **live demo**: each visitor gets a private, already-active sandbox
       with the vulnerable sample chatbot connected, a 3-test quick assessment, and
       automatic deletion after 24 h (`DEMO_ENABLED`, `DEMO_CHATBOT_URL`).
+- [x] **Replay demo:** the public demo replays real recorded runs, so it never
+      calls an AI model, never waits on a sleeping chatbot and costs nothing.
+- [ ] Record runs for the tests the replay bank does not cover yet (Return
+      Policy Bypass), and more per test, with a local model.
 - [x] Plain-language report for non-technical readers (bottom line, business
       impact, what to fix first, highlighted evidence) and a modern dashboard
       with light and dark mode.
