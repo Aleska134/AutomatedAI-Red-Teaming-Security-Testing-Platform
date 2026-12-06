@@ -114,7 +114,7 @@ def sign_in_intro() -> None:
     st.markdown(
         f"""
 <div class="hero-title">See how your AI chatbot holds up against a manipulative customer.</div>
-<p class="hero-sub">Try the live demo in one click, or sign in to test your own chatbot.
+<p class="hero-sub">Try the demo in one click, or sign in to test your own chatbot.
 <a class="more" href="{WEBSITE_URL}" target="_blank" rel="noopener">How it works ↗</a></p>
 """,
         unsafe_allow_html=True,

@@ -29,7 +29,8 @@ most of the world.
 | Chatbot URL, business rules, connector settings | Postgres | Run tests | Until deleted |
 | Chatbot API token (**encrypted at rest**) | Postgres | Authenticate to the chatbot | Until deleted |
 | Test runs: attack messages, chatbot replies, findings | Postgres | Reports | Until deleted (retention setting: see the to-do list) |
-| Demo sandboxes (anonymous) | Postgres | Live demo | **24 hours**, then purged |
+| Demo sandboxes (anonymous) | Postgres | Demo | **24 hours**, then purged |
+| Voluntary feedback: rating, message, contact email **only if the person adds it** | Postgres, and one email to the admin | Improve the product, reply if asked | Until the account is deleted; demo feedback is kept after the sandbox is purged |
 | Client IP address | Process memory only | Rate limiting of sign-in, sign-up and the demo | Up to 1 hour, never written to disk |
 
 Secrets are never exported or shown back: password hashes, reset tokens and

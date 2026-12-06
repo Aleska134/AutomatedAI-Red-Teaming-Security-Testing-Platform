@@ -1,6 +1,6 @@
 """Authentication, admin, and target-onboarding endpoints."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
 from app.auth.config import IS_DEVELOPMENT
 from app.auth.dependencies import (
@@ -22,6 +22,8 @@ from app.schemas import (
     CompanyView,
     DeleteAccountRequest,
     DemoStatus,
+    FeedbackRequest,
+    FeedbackView,
     ForgotPasswordRequest,
     ForgotPasswordResponse,
     LoginRequest,
@@ -52,6 +54,7 @@ from app.services.accounts import (
     reset_password_with_token,
     set_company_status,
 )
+from app.services.feedback import FeedbackError, list_feedback, notify_admin, submit_feedback
 from app.services.security_evaluation import evaluate_webhook_metadata
 from app.services.targets import (
     create_target,
@@ -254,6 +257,29 @@ def admin_update_company_status(
         return set_company_status(company_id, payload.status)
     except AccountError as error:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
+
+
+@router.get("/admin/feedback", response_model=list[FeedbackView])
+def admin_list_feedback(_: dict = Depends(require_admin)):
+    return list_feedback()
+
+
+# --- Voluntary feedback ---------------------------------------------------- #
+
+
+@router.post("/feedback", response_model=FeedbackView, status_code=status.HTTP_201_CREATED)
+def send_feedback(
+    payload: FeedbackRequest,
+    background_tasks: BackgroundTasks,
+    principal: dict = Depends(require_active_company),
+):
+    """Anyone signed in, demo visitors included, may tell us what they think."""
+    try:
+        record = submit_feedback(company=principal["company"], **payload.model_dump())
+    except FeedbackError as error:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
+    background_tasks.add_task(notify_admin, record)
+    return record
 
 
 # --- Targets: per-company onboarding -------------------------------------- #

@@ -71,6 +71,24 @@ class AssessmentView(BaseModel):
     completed_at: str | None = None
 
 
+class FeedbackRequest(BaseModel):
+    rating: int | None = Field(default=None, ge=1, le=5)
+    message: str = Field(default="", max_length=2_000)
+    contact_email: str | None = Field(default=None, max_length=254)
+    page: str | None = Field(default=None, max_length=60)
+
+
+class FeedbackView(BaseModel):
+    feedback_id: str
+    company_name: str | None = None
+    is_demo: bool = False
+    rating: int | None = None
+    message: str = ""
+    contact_email: str | None = None
+    page: str | None = None
+    created_at: str
+
+
 class SimulationQueuedResponse(BaseModel):
     run_id: str
     session_id: str

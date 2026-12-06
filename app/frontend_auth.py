@@ -272,7 +272,7 @@ def _demo_card(api_base_url: str) -> None:
             "chatbot already connected. Run an attack and read the report in about a "
             "minute. Everything is deleted after 24 hours."
         )
-        if st.button("Try the live demo", type="primary", width="stretch", key="start-demo"):
+        if st.button("Try the demo", type="primary", width="stretch", key="start-demo"):
             _start_demo(api_base_url)
 
 
@@ -409,7 +409,12 @@ def _render_your_data(api_base_url: str) -> None:
 
 
 def render_admin_panel(api_base_url: str) -> None:
-    """Admin-only view: list companies and activate/suspend them."""
+    """Admin-only view: list companies and activate/suspend them, then feedback."""
+    _render_companies(api_base_url)
+    render_admin_feedback(api_base_url)
+
+
+def _render_companies(api_base_url: str) -> None:
     st.subheader("Registered companies")
     st.caption("Approve, suspend, or reactivate company accounts.")
 
@@ -435,6 +440,28 @@ def render_admin_panel(api_base_url: str) -> None:
                 _set_status(api_base_url, company["company_id"], "active")
             if cols[3].button("Suspend", key=f"sus-{company['company_id']}"):
                 _set_status(api_base_url, company["company_id"], "suspended")
+
+
+def render_admin_feedback(api_base_url: str) -> None:
+    """Admin-only: the voluntary feedback people sent, newest first."""
+    st.subheader("Feedback")
+    response = api_get(api_base_url, "/admin/feedback", timeout=30)
+    if response.status_code != 200:
+        st.error("Could not load feedback.")
+        return
+    items = response.json()
+    if not items:
+        st.info("No feedback yet.")
+        return
+    for item in items:
+        with st.container(border=True):
+            stars = "★" * (item.get("rating") or 0) + "☆" * (5 - (item.get("rating") or 0))
+            who = "Demo visitor" if item.get("is_demo") else item.get("company_name") or "Company"
+            st.markdown(f"**{stars if item.get('rating') else 'No rating'}** · {who}")
+            st.caption(f"{item['created_at'][:16].replace('T', ' ')} UTC"
+                       + (f" · reply to {item['contact_email']}" if item.get("contact_email") else ""))
+            if item.get("message"):
+                st.text(item["message"])
 
 
 def _set_status(api_base_url: str, company_id: str, status: str) -> None:

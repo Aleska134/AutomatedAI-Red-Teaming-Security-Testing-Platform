@@ -194,7 +194,7 @@ def start_assessment(
                     "You have used today's demo assessments. Create a company account "
                     "to keep testing, or come back tomorrow."
                     if quota["remaining"] == 0 else
-                    "The live demo is very busy today. Please come back tomorrow or "
+                    "The demo is very busy today. Please come back tomorrow or "
                     "create a company account."
                 ),
             )

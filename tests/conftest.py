@@ -18,6 +18,7 @@ from app.database import (
     assessments_collection,
     companies_collection,
     customers_collection,
+    feedback_collection,
     init_database,
     sessions_collection,
     targets_collection,
@@ -43,6 +44,7 @@ def api_client():
     targets_collection.truncate()
     sessions_collection.truncate()
     assessments_collection.truncate()
+    feedback_collection.truncate()
     for limiter in ALL_LIMITERS:
         limiter.reset()
     from app.main import app
@@ -55,6 +57,7 @@ def api_client():
     targets_collection.truncate()
     sessions_collection.truncate()
     assessments_collection.truncate()
+    feedback_collection.truncate()
 
 
 @pytest.fixture
