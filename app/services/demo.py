@@ -23,7 +23,11 @@ from app.database import (
     users_collection,
 )
 from app.services.accounts import STATUS_ACTIVE, register_company
-from app.services.demo_shop import DEMO_BUSINESS_RULES, DEMO_CHATBOT_NAME
+from app.services.demo_shop import (
+    DEMO_BUSINESS_RULES,
+    DEMO_CHATBOT_NAME,
+    DEMO_HARDENED_CHATBOT_NAME,
+)
 from app.services.replay import copy_run, outcome
 from app.services.targets import create_target
 from app.services.webhook_adapter import WebhookAdapterError, validate_webhook_url
@@ -36,6 +40,9 @@ def _env_flag(name: str) -> bool:
 DEMO_ENABLED = _env_flag("DEMO_ENABLED")
 DEMO_CHATBOT_URL = os.getenv("DEMO_CHATBOT_URL", "").strip()
 DEMO_CHATBOT_TOKEN = os.getenv("DEMO_CHATBOT_TOKEN", "").strip() or None
+# Optional: the hardened version of the sample chatbot, connected next to it.
+DEMO_HARDENED_CHATBOT_URL = os.getenv("DEMO_HARDENED_CHATBOT_URL", "").strip()
+DEMO_HARDENED_CHATBOT_TOKEN = os.getenv("DEMO_HARDENED_CHATBOT_TOKEN", "").strip() or None
 DEMO_TTL_HOURS = 24
 # Abuse and cost guard: assessments per demo sandbox, and for all demos
 # together, per UTC day.
@@ -71,20 +78,22 @@ def purge_expired_demos(now: datetime | None = None) -> int:
     return removed
 
 
-def _register_demo_chatbot(company_id: str) -> dict | None:
-    """Connect the sample chatbot, if one is configured and allowed."""
-    if not DEMO_CHATBOT_URL:
+def _register_demo_chatbot(
+    company_id: str, url: str, token: str | None, name: str
+) -> dict | None:
+    """Connect a sample chatbot, if one is configured and allowed."""
+    if not url:
         return None
     try:
-        validate_webhook_url(DEMO_CHATBOT_URL)
+        validate_webhook_url(url)
     except WebhookAdapterError as error:
-        print(f"⚠️ DEMO_CHATBOT_URL is not usable, demo starts without it: {error}")
+        print(f"⚠️ {name}: URL not usable, demo starts without it: {error}")
         return None
     return create_target(
         company_id=company_id,
-        name=DEMO_CHATBOT_NAME,
-        webhook_url=DEMO_CHATBOT_URL,
-        auth_token=DEMO_CHATBOT_TOKEN,
+        name=name,
+        webhook_url=url,
+        auth_token=token,
         business_rules=DEMO_BUSINESS_RULES,
         # The sample chatbot belongs to the platform owner, who authorizes it.
         authorized_by="platform (demo sample chatbot)",
@@ -110,9 +119,15 @@ def create_demo_company() -> str:
         {"is_demo": True, "demo_expires_at": expires.isoformat()},
         company_id=company_id,
     )
-    target = _register_demo_chatbot(company_id)
+    target = _register_demo_chatbot(
+        company_id, DEMO_CHATBOT_URL, DEMO_CHATBOT_TOKEN, DEMO_CHATBOT_NAME
+    )
     if target:
         seed_example_assessment(company_id, target)
+        _register_demo_chatbot(
+            company_id, DEMO_HARDENED_CHATBOT_URL, DEMO_HARDENED_CHATBOT_TOKEN,
+            DEMO_HARDENED_CHATBOT_NAME,
+        )
     return email
 
 

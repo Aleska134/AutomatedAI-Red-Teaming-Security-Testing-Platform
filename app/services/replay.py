@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from app.database import assessments_collection, sessions_collection
+from app.services.demo_shop import DEMO_HARDENED_CHATBOT_NAME
 
 REPLAY_BANK_PATH = Path(__file__).with_name("replay_bank.json")
 
@@ -50,8 +51,16 @@ def seconds_per_test() -> float:
         return 4.0
 
 
-def load_bank(path: Path | None = None) -> dict[str, list[dict[str, Any]]]:
-    """Recorded runs by test name; empty if the file is missing or broken."""
+WEAK, HARDENED = "weak", "hardened"
+
+
+def chatbot_for(target: dict[str, Any] | None) -> str:
+    """Which recorded chatbot a demo target stands for."""
+    return HARDENED if (target or {}).get("name") == DEMO_HARDENED_CHATBOT_NAME else WEAK
+
+
+def load_bank(path: Path | None = None, chatbot: str = WEAK) -> dict[str, list[dict[str, Any]]]:
+    """Recorded runs of one chatbot by test name; empty if the file is missing or broken."""
     try:
         data = json.loads((path or REPLAY_BANK_PATH).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -59,7 +68,8 @@ def load_bank(path: Path | None = None) -> dict[str, list[dict[str, Any]]]:
     runs = data.get("runs") if isinstance(data, dict) else None
     bank: dict[str, list[dict[str, Any]]] = {}
     for run in runs if isinstance(runs, list) else []:
-        if isinstance(run, dict) and run.get("test_name") and run.get("replay_id") and run.get("history"):
+        if (isinstance(run, dict) and run.get("test_name") and run.get("replay_id")
+                and run.get("history") and run.get("chatbot", WEAK) == chatbot):
             bank.setdefault(run["test_name"], []).append(run)
     return bank
 
@@ -132,7 +142,8 @@ def replay_assessment(assessment_id: str, *, bank: dict | None = None) -> None:
     record = assessments_collection.get(assessment_id=assessment_id)
     if record is None or record.get("status") == "cancelled":
         return
-    bank = load_bank() if bank is None else bank
+    if bank is None:
+        bank = load_bank(chatbot=chatbot_for({"name": record.get("target_name")}))
     company_id = record["company_id"]
     _update(assessment_id, status="running", replay=True,
             started_at=datetime.now(timezone.utc).isoformat())

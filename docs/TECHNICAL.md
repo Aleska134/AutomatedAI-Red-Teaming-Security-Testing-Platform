@@ -610,11 +610,19 @@ live demo runs back on. To rebuild the bank from finished runs in the database
 in `DATABASE_URL`:
 
 ```bash
-python scripts/build_replay_bank.py --target "intentionally vulnerable" --include-examples
+python scripts/build_replay_bank.py --weak "intentionally vulnerable" \
+    --hardened "hardened" --include-examples
 ```
 
 It keeps only complete runs whose every attack message came from the attacker
-model, with the judge's analysis.
+model, with the judge's analysis, and whose stored verdict today's exact rules
+still agree with (an old false alarm from a since-fixed rule is left out).
+
+**Both sample chatbots.** With `DEMO_HARDENED_CHATBOT_URL` set, every demo
+also connects *Sample chatbot (hardened)*: the same shop bot with its code
+guards on. The bank keeps each chatbot's recordings apart, so attacking the
+hardened one replays its own runs (it held in all of them) and visitors can
+compare the two under Results → Compare chatbots.
 
 ## Deploy (free tier)
 

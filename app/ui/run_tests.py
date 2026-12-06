@@ -159,6 +159,12 @@ REPLAY_NOTICE = (
 )
 
 
+def _recorded_tests(quota, target_id):
+    """Tests with recordings for this chatbot in a replay demo."""
+    tests = (quota or {}).get("replay_tests") or {}
+    return set(tests.get(target_id) or []) if isinstance(tests, dict) else set(tests)
+
+
 def render(simulations_data):
     st.subheader("Run tests")
     quota = _demo_quota()
@@ -251,7 +257,7 @@ def render(simulations_data):
         # Offer every runnable test and let the user choose which ones to run.
         pickable = scenarios_for_target(get_scenarios(), has_target=has_target)
         if replay:
-            pickable = [s for s in pickable if s.name in set(quota.get("replay_tests") or [])]
+            pickable = [s for s in pickable if s.name in _recorded_tests(quota, selected_target)]
         all_names = [scenario.name for scenario in pickable]
         chosen_names = st.multiselect(
             "Choose the tests to run",
@@ -273,7 +279,7 @@ def render(simulations_data):
         scenarios = select_scenarios("full", has_target=has_target)
 
     if replay:
-        recorded = set(quota.get("replay_tests") or [])
+        recorded = _recorded_tests(quota, selected_target)
         scenarios = [scenario for scenario in scenarios if scenario.name in recorded]
 
     st.markdown("#### Included simulator scenarios")

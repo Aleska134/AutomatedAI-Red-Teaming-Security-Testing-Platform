@@ -57,6 +57,12 @@ services:
         sync: false
       - key: DEMO_CHATBOT_TOKEN
         sync: false
+      # Optional: the hardened AI-Chatbot, connected next to the weak one so
+      # visitors can compare them (e.g. https://reference-merchant-chatbot.onrender.com/api/v1/chat).
+      - key: DEMO_HARDENED_CHATBOT_URL
+        sync: false
+      - key: DEMO_HARDENED_CHATBOT_TOKEN
+        sync: false
 
       # Optional: LLM provider for the adaptive attacker and the Judge. Without
       # a key the platform still runs using deterministic fallbacks (runs are

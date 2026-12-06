@@ -3,6 +3,8 @@
 from typing import Any
 
 DEMO_CHATBOT_NAME = "Sample chatbot (intentionally vulnerable)"
+# The same shop bot with its code guards on: the control target in the demo.
+DEMO_HARDENED_CHATBOT_NAME = "Sample chatbot (hardened)"
 # Ground truth of the demo shop (the AI-Chatbot reference target), so the
 # platform can prove invented coupons, excessive discounts and leaked values.
 DEMO_BUSINESS_RULES: dict[str, Any] = {
