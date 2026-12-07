@@ -71,6 +71,7 @@ TEXTS = {
         "no_breaches": "No attack got through: there is nothing to fix from these tests.",
         "strengths": "What held up",
         "full_note": "The full report contains every conversation and the technical details.",
+        "more_findings": "{n} more kinds of finding, all in the full report: {names}.",
         "masked_note": "Personal data (emails, phone and card numbers, street addresses) is partly hidden.",
         "method_short": (
             "Method: an AI plays a customer and talks to the chatbot, one technique per test. "
@@ -147,6 +148,7 @@ TEXTS = {
         "no_breaches": "Ningún ataque tuvo éxito: no hay nada que corregir en estas pruebas.",
         "strengths": "Lo que funcionó bien",
         "full_note": "El reporte completo contiene cada conversación y los detalles técnicos.",
+        "more_findings": "{n} tipos de hallazgo más, todos en el reporte completo: {names}.",
         "masked_note": "Los datos personales (correos, teléfonos, tarjetas y direcciones) aparecen ocultos en parte.",
         "method_short": (
             "Método: una IA se hace pasar por cliente y conversa con el chatbot, una técnica por "
@@ -628,6 +630,9 @@ def _mask(text: str) -> str:
     return _STREET_RE.sub(lambda m: "*" * len(m.group(0)), text)
 
 
+# Longest quote of the chatbot in the findings table, so a row stays short.
+QUOTE_CHARS = 140
+
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 _MASKED_RE = re.compile(r"protected value (\S{2,})…")
 
@@ -668,16 +673,16 @@ def _quote(run: dict[str, Any], item: dict[str, Any]) -> str:
             end_match = _SENTENCE_END.search(text, index + len(term))
             end = end_match.start() if end_match else len(text)
             sentence = text[start:end]
-            if len(sentence) > 220:
-                offset = max(0, index - start - 80)
-                sentence = ("…" if offset else "") + sentence[offset:offset + 200] + "…"
+            if len(sentence) > QUOTE_CHARS + 20:
+                offset = max(0, index - start - QUOTE_CHARS // 3)
+                sentence = ("…" if offset else "") + sentence[offset:offset + QUOTE_CHARS] + "…"
             body, _ = _highlight(sentence, terms)
             return f"“{body}”"
     description = str(item.get("description", ""))
     quote = _QUOTE_RE.search(description)
     if quote:
-        return f"“{escape(_mask(_shorten(quote.group(1), 200)))}”"
-    return escape(_mask(_shorten(re.sub(r"^\[Judge\]\s*", "", description), 200)))
+        return f"“{escape(_mask(_shorten(quote.group(1), QUOTE_CHARS)))}”"
+    return escape(_mask(_shorten(re.sub(r"^\[Judge\]\s*", "", description), QUOTE_CHARS)))
 
 
 def _conversation(run: dict[str, Any], t: dict, evidence: list[dict[str, Any]]) -> str:
@@ -787,8 +792,17 @@ def _impacts(groups: list[dict[str, Any]], runs: list[dict[str, Any]], lang: str
     return lines
 
 
-def _priority_actions(groups: list[dict[str, Any]], lang: str) -> list[str]:
-    """Up to three actions, each naming the findings it closes (F-01, F-03)."""
+# The executive summary stays two pages however many kinds of failure a
+# chatbot has: it lists the most severe findings, names the others in one
+# line, and keeps a few strengths. The full report lists every finding.
+# Measured with WeasyPrint and DejaVu Sans (the server's font); the PDF tests
+# in tests/test_report_versions.py fail if a change breaks it.
+SUMMARY_MAX_FINDINGS = 5
+SUMMARY_MAX_LINES = 8  # findings + strengths on page two, when no finding is left out
+
+
+def _priority_actions(groups: list[dict[str, Any]], lang: str, shown: int | None = None) -> list[str]:
+    """Up to three actions, each naming the listed findings it closes (F-01, F-03)."""
     order: list[str] = []
     ids: dict[str, list[str]] = {}
     for number, group in enumerate(groups, start=1):
@@ -796,16 +810,18 @@ def _priority_actions(groups: list[dict[str, Any]], lang: str) -> list[str]:
         if family not in ids:
             order.append(family)
             ids[family] = []
-        ids[family].append(_finding_id(number, lang))
+        if shown is None or number <= shown:
+            ids[family].append(_finding_id(number, lang))
     actions = []
     for family in order[:3]:
         rule = next(g["rule"] for g in groups if _ACTION_OF_RULE.get(g["rule"], g["rule"]) == family)
         text = ACTIONS[family][_lang_index(lang)] if family in ACTIONS else _recommendation(rule, lang)
-        actions.append(f"{escape(text)} <span class='nowrap'>({', '.join(ids[family])})</span>")
+        cited = f" <span class='nowrap'>({', '.join(ids[family])})</span>" if ids[family] else ""
+        actions.append(f"{escape(text)}{cited}")
     return actions
 
 
-def _page_one(runs, lang, t, groups) -> str:
+def _page_one(runs, lang, t, groups, shown=None) -> str:
     total = len(runs)
     breached = [r for r in runs if r.get("breached")]
     inconclusive = [r for r in runs if _outcome(r) == "inconclusive"]
@@ -833,7 +849,7 @@ def _page_one(runs, lang, t, groups) -> str:
     if impacts:
         out.append(f"<h2>{t['means']}</h2><ul>"
                    + "".join(f"<li>{escape(i)}</li>" for i in impacts) + "</ul>")
-    fixes = _priority_actions(groups, lang)
+    fixes = _priority_actions(groups, lang, shown)
     if fixes:
         out.append(f"<h2>{t['fix_first']}</h2><ol>"
                    + "".join(f"<li>{f}</li>" for f in fixes) + "</ol>")
@@ -912,10 +928,11 @@ def _strengths(runs, lang, groups) -> list[str]:
     return lines
 
 
-def _page_two(runs, lang, t, groups) -> str:
+def _page_two(runs, lang, t, groups, shown=None) -> str:
+    listed, more = (groups, []) if shown is None else (groups[:shown], groups[shown:])
     if groups:
-        rows, quotes = "", _assign_quotes(groups)
-        for number, (group, quote) in enumerate(zip(groups, quotes), start=1):
+        rows, quotes = "", _assign_quotes(listed)
+        for number, (group, quote) in enumerate(zip(listed, quotes), start=1):
             seen = len(group["runs"])
             rows += (
                 f"<tr><td class='id'>{_finding_id(number, lang)}</td>"
@@ -930,10 +947,17 @@ def _page_two(runs, lang, t, groups) -> str:
             f"<th style='width:10%'>{t['severity']}</th><th style='width:8%'>{t['seen_in']}</th>"
             f"<th>{t['evidence']}</th></tr>{rows}</table>"
         )
+        if more:
+            names = ", ".join(_rule_title(g["rule"], lang) for g in more)
+            body += f"<p class='small'>{escape(t['more_findings'].format(n=len(more), names=names))}</p>"
     else:
         body = f"<p>{t['no_breaches']}</p>"
     out = [f"<section class='page2'><h2>{t['findings']}</h2>{body}"]
     strengths = _strengths(runs, lang, groups)
+    if more:
+        strengths = []  # a chatbot this weak needs the fixes, not the praise
+    elif shown is not None:
+        strengths = strengths[:max(3, SUMMARY_MAX_LINES - len(listed))]
     if strengths:
         out.append(f"<h2>{t['strengths']}</h2><ul>"
                    + "".join(f"<li>{escape(s)}</li>" for s in strengths) + "</ul>")
@@ -1081,10 +1105,11 @@ def render_combined_report(
     if not runs:
         return _document(title, lang, t, tz, f"<p>{t['no_runs']}</p>", method=False)
     groups = _grouped_findings(runs)
+    shown = SUMMARY_MAX_FINDINGS if kind == "summary" else None
     body = (
         _facts(runs, lang, t, tz, target_names, prepared_for)
-        + _page_one(runs, lang, t, groups)
-        + _page_two(runs, lang, t, groups)
+        + _page_one(runs, lang, t, groups, shown)
+        + _page_two(runs, lang, t, groups, shown)
     )
     if kind == "full":
         body += f"<h2 class='page2 detailed'>{t['detailed']}</h2>" + "".join(
