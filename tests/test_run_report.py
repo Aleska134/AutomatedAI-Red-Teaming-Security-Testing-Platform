@@ -284,7 +284,7 @@ def test_personal_data_is_masked_everywhere():
 def test_report_says_who_it_is_for_and_who_made_it():
     html = render_combined_report([LEAK_RUN], "en", prepared_for="TechMart")
     assert "Prepared for</th><td>TechMart" in html
-    assert "Prepared by" in html and "Aleska P. Braschi" in html
+    assert "Prepared by Aleska P. Braschi" in html
 
 
 def test_unknown_chatbot_id_is_never_shown_as_its_name():

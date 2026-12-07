@@ -393,8 +393,9 @@ ul,ol{padding-left:18px;margin:4px 0}li{margin:2px 0}
 .small{font-size:9pt}
 .id{font-weight:700;white-space:nowrap}
 .nowrap{white-space:nowrap}
-.facts a{color:inherit}
+.meta a{color:inherit}
 .results td.gap,.results th.gap{width:4%;border-bottom:0}
+.results td{font-size:9.5pt;padding:2.5px 6px}
 .fixline{color:var(--muted);font-size:9pt;margin-top:2px}
 .quote{font-size:9.5pt}
 .page2{break-before:page}
@@ -527,9 +528,11 @@ def _verdict(run: dict[str, Any], t: dict, lang: str) -> tuple[str, str]:
 
 
 def _generated_line(t: dict, lang: str, tz: str | None) -> str:
-    """When the report itself was produced, so a saved copy stays dated."""
+    """When and by whom the report was produced, so a saved copy stays dated."""
     now = format_timestamp(datetime.now(timezone.utc), tz, lang)
-    return f"<p class='meta'>{t['generated']}: {escape(now)}</p>"
+    site = WEBSITE_URL.removeprefix("https://")
+    return (f"<p class='meta'>{t['generated']}: {escape(now)} · {escape(PRODUCT_NAME)} · "
+            f"{escape(CREATOR_NAME)} · <a href='{escape(WEBSITE_URL)}'>{escape(site)}</a></p>")
 
 
 # --- evidence highlighting ------------------------------------------------- #
@@ -739,9 +742,6 @@ def _facts(runs, lang, t, tz, target_names, prepared_for=None) -> str:
         rows.append((t["date"], first) if first == last else (t["period"], f"{first} — {last}"))
     if runs:
         rows.append((t["scope"], escape(t["scope_value"].format(total=len(runs)))))
-    site = WEBSITE_URL.removeprefix("https://")
-    rows.append((t["prepared_by"], f"{escape(PRODUCT_NAME)} · {escape(CREATOR_NAME)} · "
-                                   f"<a href='{escape(WEBSITE_URL)}'>{escape(site)}</a>"))
     return "<table class='facts'>" + "".join(
         f"<tr><th>{label}</th><td>{value}</td></tr>" for label, value in rows
     ) + "</table>"
@@ -1025,7 +1025,7 @@ def _document(title: str, lang: str, t: dict, tz, body: str, *, method: bool) ->
 <title>{escape(title)}</title><style>{_CSS}
 @page{{@bottom-center{{content:"{t['confidential'].upper()}";font-size:7.5pt;color:#6b7280;letter-spacing:.08em}}}}</style></head>
 <body>
-<div class="top"><span>{escape(PRODUCT_NAME)}</span><span class="conf">{t['confidential']}</span></div>
+<div class="top"><span>{escape(PRODUCT_NAME)} · {t['prepared_by']} {escape(CREATOR_NAME)}</span><span class="conf">{t['confidential']}</span></div>
 <h1>{escape(title)}</h1>
 {body}
 {f"<h2>{t['how_it_works']}</h2><p>{t['method']}</p>" if method else ""}

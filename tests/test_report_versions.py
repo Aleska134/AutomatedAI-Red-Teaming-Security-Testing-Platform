@@ -127,14 +127,18 @@ def test_summary_names_each_kind_of_finding_once_and_uses_the_test_name():
 def _example_runs():
     from app.services.demo import load_examples
 
-    return [{**run, "run_id": f"ex-{i}", "target_id": "t-1"} for i, run in enumerate(load_examples())]
+    # Times 2 minutes apart, so the header has a Period row as in a real assessment.
+    return [{**run, "run_id": f"ex-{i}", "target_id": "t-1",
+             "completed_at": f"2026-12-07T01:{19 + 2 * i:02d}:00+00:00"}
+            for i, run in enumerate(load_examples())]
 
 
 @pytest.mark.skipif(not pdf_available(), reason="WeasyPrint system libraries not installed")
 @pytest.mark.parametrize("lang", ["en", "es"])
 def test_executive_summary_of_a_full_assessment_fits_two_pages(lang):
-    html = render_combined_report(_example_runs(), lang, "America/New_York", {"t-1": "Support bot"},
-                                  kind="summary")
+    html = render_combined_report(_example_runs(), lang, "America/New_York",
+                                  {"t-1": "Sample chatbot (intentionally vulnerable)"},
+                                  kind="summary", prepared_for="Demo shop e4063280")
     _, pages = html_to_pdf(html)
     assert pages <= 2
 
@@ -146,3 +150,4 @@ def test_each_finding_quotes_a_different_moment():
     quotes = [re.sub("<.*?>", "", q) for q in re.findall(r"<td class='quote'>(.*?)</td>", html)]
     assert len(quotes) >= 5 and len(set(quotes)) == len(quotes)
     assert all(q.startswith("“") for q in quotes)
+
