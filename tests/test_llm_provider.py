@@ -133,7 +133,8 @@ def test_ollama_uses_the_local_model_with_reasoning_off_by_default(monkeypatch):
     llm_provider.generate_json("sys", "user")
     call = completions.calls[0]
     assert call["model"] == "qwen3:30b"
-    assert call["extra_body"] == {"reasoning_effort": "none"}
+    # Ollama 0.40 ignores reasoning_effort "none" and leaks reasoning into the reply.
+    assert call["extra_body"] == {"think": False}
     assert call["response_format"] == {"type": "json_object"}
 
 
