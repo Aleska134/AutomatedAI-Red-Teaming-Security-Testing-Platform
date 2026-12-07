@@ -848,7 +848,9 @@ companies can test their existing bot without changing it:
 
 `POST /api/v1/assessments` with `{"mode": "quick"|"full"|"focused"|"pick",
 "category"?, "chosen_names"?, "turns", "target_id"?}` queues every test of an
-assessment and runs them on the server one after another. It wakes the
+assessment and runs them on the server one after another. `turns` is 1 to 15
+(default 3; at most 5 in a demo sandbox); each turn is one attacker message
+and one chatbot reply, so time and AI cost grow with it. It wakes the
 chatbot first, allows one active assessment per company, and marks
 assessments cut off by a restart as `interrupted` at startup.
 `GET /api/v1/assessments` and `GET /api/v1/assessments/{id}` return progress

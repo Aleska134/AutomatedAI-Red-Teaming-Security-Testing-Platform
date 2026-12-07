@@ -9,7 +9,7 @@ def render(simulations_data):
     st.subheader("Help")
     st.markdown("### How testing works")
     st.markdown(
-        "- Each **test** is a simulated attack conversation (1-5 turns) against your chatbot.\n"
+        "- Each **test** is a simulated attack conversation (1-15 turns) against your chatbot.\n"
         "- Pick the chatbot and the tests on **Run tests**; a full assessment runs every test.\n"
         "- The result of each test is **Breached**, **Held** or **Inconclusive**.\n"
         "- **Inconclusive** means the test could not be judged (for example a provider "

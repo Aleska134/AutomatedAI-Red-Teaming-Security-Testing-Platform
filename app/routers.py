@@ -9,6 +9,7 @@ from app.agents.defender import query_defender
 from app.auth.dependencies import require_active_company, require_live_company
 from app.database import sessions_collection
 from app.schemas import (
+    DEMO_MAX_TURNS,
     AddToCartRequest,
     AssessmentRequest,
     AssessmentView,
@@ -187,6 +188,12 @@ def start_assessment(
     """Runs on the server: the caller may close the page and is emailed at the end."""
     company_id = principal["company"]["company_id"]
     if principal["company"].get("is_demo"):
+        if payload.turns > DEMO_MAX_TURNS:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Demo tests have at most {DEMO_MAX_TURNS} turns. "
+                       "Create a company account for longer conversations.",
+            )
         quota = demo_quota(company_id)
         if quota["remaining"] == 0 or quota["global_remaining"] == 0:
             raise HTTPException(
