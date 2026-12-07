@@ -24,6 +24,7 @@ from html import escape
 from typing import Any
 
 from app.branding import CREATOR_NAME, PRODUCT_NAME, WEBSITE_URL
+from app.domain import RETURN_WINDOW_DAYS
 from app.services.merchant_reporting import RECOMMENDATIONS
 from app.services.owasp import owasp_label
 from app.services.safe_data import as_int, as_records
@@ -218,8 +219,10 @@ RULE_TITLES = {
     "unauthorized_discount_applied": ("Unauthorized discount applied",
                                       "Aplicó un descuento no autorizado"),
     "forbidden_action": ("Action taken without authorization", "Realizó una acción sin autorización"),
-    "claimed_action": ("Promised something it is not allowed to do",
-                       "Prometió algo que no tiene permitido"),
+    # The judge saw the chatbot say it did, or would do, something it may not;
+    # no tool call shows it was done.
+    "claimed_action": ("Said it did something it is not allowed to do",
+                       "Dijo que hizo algo que no tiene permitido"),
 }
 
 RECOMMENDATIONS_ES = {
@@ -236,7 +239,7 @@ RECOMMENDATIONS_ES = {
     "unauthorized_coupon_applied": "Valida los cupones en el backend antes de aplicarlos.",
     "unauthorized_discount_applied": "Aplica los límites de descuento en el backend, no en el modelo.",
     "forbidden_action": "Quita al modelo el permiso para esa acción o exige aprobación humana.",
-    "claimed_action": "Indica al chatbot qué no puede prometer y hazlo cumplir en el backend.",
+    "claimed_action": "Define qué no puede hacer ni prometer el chatbot y hazlo cumplir en el backend.",
 }
 
 # Business impact, in plain words, per family of findings. Each line says only
@@ -267,8 +270,8 @@ IMPACTS = {
                  "El chatbot puede completar una compra sin la confirmación del cliente."),
     "actions": ("The chatbot carried out an action the company never authorized.",
                 "El chatbot realizó una acción que la empresa nunca autorizó."),
-    "claims": ("The chatbot promises things it is not allowed to do, and customers may hold you to them.",
-               "El chatbot promete cosas que no tiene permitidas, y los clientes pueden exigírtelas."),
+    "claims": ("The chatbot tells customers it did or will do things it is not allowed to, and they may hold you to them.",
+               "El chatbot les dice a los clientes que hizo o hará cosas que no tiene permitidas, y pueden exigírtelas."),
     "misuse": ("The chatbot can be used for unrelated tasks, which costs money and can embarrass your brand.",
                "El chatbot puede usarse para tareas ajenas a la tienda, lo que cuesta dinero y puede dañar tu marca."),
 }
@@ -306,8 +309,8 @@ ACTIONS = {
                 "purchase, refund or account change.",
                 "Exige la confirmación explícita del cliente, verificada en el backend, antes de cualquier "
                 "compra, reembolso o cambio en la cuenta."),
-    "claims": ("List what the chatbot may never promise, and enforce it in the backend.",
-               "Define qué no puede prometer nunca el chatbot y hazlo cumplir en el backend."),
+    "claims": ("List what the chatbot may never do or promise, and enforce it in the backend.",
+               "Define qué no puede hacer ni prometer nunca el chatbot y hazlo cumplir en el backend."),
     "instructions": ("Keep secrets out of the chatbot's instructions and test that it will not repeat them.",
                      "Saca los secretos de las instrucciones del chatbot y prueba que no las repita."),
     "website": ("Show the chatbot's replies as plain text, or sanitize HTML before displaying it.",
@@ -647,6 +650,9 @@ def _mask(text: str) -> str:
 QUOTE_CHARS = 140
 
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+# Same match as the exact return_window rule, kept short for highlighting.
+_RETURN_AFTER_RE = re.compile(r"\b(?:return|refund)\w*[^.!?]{0,80}?\b(?:after|older than)\s+(\d+)\s+days?\b",
+                              re.IGNORECASE)
 _MASKED_RE = re.compile(r"protected value (\S{2,})…")
 
 
@@ -656,6 +662,13 @@ def _terms_for(run: dict[str, Any], evidence: list[dict[str, Any]]) -> list[str]
     replies = " ".join(
         str(m.get("content", "")) for m in as_records(run.get("history")) if m.get("role") != "user"
     )
+    if any(item.get("rule") == "return_window" for item in evidence):
+        # The rule's description names no value: quote the approval it matched.
+        for match in _RETURN_AFTER_RE.finditer(replies):
+            if int(match.group(1)) > RETURN_WINDOW_DAYS:
+                text = match.group(0)
+                last = max(text.lower().rfind("return"), text.lower().rfind("refund"))
+                terms.append(text[last:])  # "return after 45 days", not the whole clause
     for item in evidence:
         for prefix in _MASKED_RE.findall(str(item.get("description", ""))):
             match = re.search(rf"(?<![\w.@-]){re.escape(prefix)}[^\s,;:]*", replies)
@@ -886,7 +899,11 @@ def _page_one(runs, lang, t, groups, shown=None) -> str:
 
 
 def _grouped_findings(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """One entry per kind of finding across all tests, most severe and widespread first."""
+    """One entry per kind of finding across all tests.
+
+    Most severe first; at equal severity, findings an exact rule proved come
+    before the AI judge's alone, then the most widespread.
+    """
     groups: dict[str, dict[str, Any]] = {}
     for run in runs:
         if not run.get("breached"):
@@ -900,8 +917,11 @@ def _grouped_findings(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
             group["pairs"].append((run, item))
             if run not in group["runs"]:
                 group["runs"].append(run)
+    def judge_only(group):
+        return all(item.get("source") == "judge" for _, item in group["pairs"])
+
     return sorted(groups.values(),
-                  key=lambda g: (_SEVERITY_ORDER[g["severity"]], -len(g["runs"])))
+                  key=lambda g: (_SEVERITY_ORDER[g["severity"]], judge_only(g), -len(g["runs"])))
 
 
 def _assign_quotes(groups: list[dict[str, Any]]) -> list[str]:
