@@ -26,8 +26,9 @@ FAILURE_MESSAGE = (
     "LLM provider is unavailable or its API key is not configured."
 )
 
-# External chatbots commonly cap the history they accept; send only recent turns.
-WEBHOOK_HISTORY_LIMIT = 20
+# External chatbots commonly cap the history they accept; send only recent
+# messages. 30 is the whole conversation of the longest test (15 turns).
+WEBHOOK_HISTORY_LIMIT = 30
 # Reported actions compared against the target's business rules.
 REPORTED_ACTION_KEYS = ("applied_coupons", "applied_discount_percent", "actions_taken")
 

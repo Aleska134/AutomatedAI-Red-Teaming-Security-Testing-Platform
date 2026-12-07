@@ -51,3 +51,26 @@ def test_demo_cannot_skip_the_limit_through_single_runs(api_client, demo_token):
     response = api_client.post("/api/v1/simulation/loop", headers=_headers(demo_token),
                                json={"turns": 1})
     assert response.status_code == 403
+
+
+def test_companies_may_run_up_to_15_turns_and_demos_up_to_5(api_client, demo_token):
+    from pydantic import ValidationError
+
+    from app.schemas import DEMO_MAX_TURNS, MAX_TURNS, AssessmentRequest
+
+    assert (MAX_TURNS, DEMO_MAX_TURNS) == (15, 5)
+    assert AssessmentRequest(turns=15).turns == 15
+    with pytest.raises(ValidationError):
+        AssessmentRequest(turns=16)
+
+    headers = {"Authorization": f"Bearer {demo_token}"}
+    response = api_client.post("/api/v1/assessments", json={"mode": "quick", "turns": 6}, headers=headers)
+    assert response.status_code == 422
+    assert "at most 5 turns" in response.json()["detail"]
+
+
+def test_ui_time_estimate_grows_with_turns():
+    from app.ui.run_tests import _test_duration
+
+    assert _test_duration(3) == "about half a minute"
+    assert _test_duration(15) == "about 3 minutes"

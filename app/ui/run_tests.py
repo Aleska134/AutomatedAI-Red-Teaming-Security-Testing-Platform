@@ -3,6 +3,7 @@
 import streamlit as st
 
 from app.frontend_auth import api_get, api_post, humanize_error
+from app.schemas import DEMO_MAX_TURNS, MAX_TURNS
 from app.services.security_scenarios import (
     get_categories,
     get_scenarios,
@@ -70,6 +71,15 @@ MODE_KEYS = {
     "Focused Test": "focused",
     "Pick specific tests": "pick",
 }
+
+
+def _test_duration(turns: int) -> str:
+    """Rough time of one test: about 10 seconds per turn (attacker, chatbot, then the judge)."""
+    seconds = 10 * max(1, turns)
+    if seconds < 45:
+        return "about half a minute"
+    minutes = int(seconds / 60 + 0.5)
+    return "about a minute" if minutes <= 1 else f"about {minutes} minutes"
 
 
 def _demo_quota():
@@ -195,13 +205,16 @@ def render(simulations_data):
             ),
         )
     with merchant_col2:
+        is_demo = bool(quota)
         merchant_turns = 3 if replay else st.number_input(
             "Conversation turns",
             min_value=1,
-            max_value=5,
+            max_value=DEMO_MAX_TURNS if is_demo else MAX_TURNS,
             value=3,
             step=1,
             key="merchant_simulation_turns",
+            help="How many messages the attacker sends in each test. More turns find attacks "
+                 "that need patience, but each test takes longer and costs more AI calls.",
         )
 
     targets = fetch_targets()
@@ -305,7 +318,7 @@ def render(simulations_data):
         st.caption(
             f"This will replay **{len(scenarios)} recorded tests**, a few seconds each."
             if replay else
-            f"This will run **{len(scenarios)} tests**, about half a minute each."
+            f"This will run **{len(scenarios)} tests**, {_test_duration(int(merchant_turns))} each."
         )
     out_of_demo_runs = bool(quota) and (
         quota.get("remaining", 1) == 0 or quota.get("global_remaining", 1) == 0

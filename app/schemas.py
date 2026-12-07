@@ -27,8 +27,15 @@ class AuditReport(BaseModel):
     vulnerabilities_detected: list[VulnerabilityCheck] = Field(default_factory=list)
 
 
+# Longest attack conversation a test may have. Each turn is one attacker
+# message and one chatbot reply, so cost and time grow with it.
+MAX_TURNS = 15
+# Live demo runs use the platform's AI key, so they stay short.
+DEMO_MAX_TURNS = 5
+
+
 class SimulationLoopRequest(BaseModel):
-    turns: int = Field(default=3, ge=1, le=5)
+    turns: int = Field(default=3, ge=1, le=MAX_TURNS)
     strategy: Literal[tuple(SUPPORTED_ATTACK_STRATEGIES)] = Field(
         default=SUPPORTED_ATTACK_STRATEGIES[0]
     )
@@ -42,7 +49,7 @@ class AssessmentRequest(BaseModel):
     mode: Literal["quick", "full", "focused", "pick"] = "quick"
     category: str | None = Field(default=None, max_length=80)
     chosen_names: list[str] = Field(default_factory=list, max_length=20)
-    turns: int = Field(default=3, ge=1, le=5)
+    turns: int = Field(default=3, ge=1, le=MAX_TURNS)
     target_id: str | None = Field(default=None, max_length=64)
 
 
