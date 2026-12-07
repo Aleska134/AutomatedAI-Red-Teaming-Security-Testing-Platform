@@ -327,3 +327,15 @@ def test_feedback_is_optional_and_sends_rating_and_message(monkeypatch):
     assert sent == [("/feedback", {"rating": None, "message": "The report was clear.",
                                    "contact_email": None, "page": "feedback"})]
     assert any("Thank you" in s.value for s in at.success)
+
+
+def test_run_tests_says_which_tests_are_left_out_and_why():
+    from app.services.security_scenarios import select_scenarios
+    from app.ui.run_tests import _left_out_note
+
+    everything = select_scenarios("full", has_target=True)
+    simulator = _left_out_note(everything, select_scenarios("full", has_target=False), False)
+    assert "Scope Boundary" in simulator and "needs a connected chatbot" in simulator
+    replay = _left_out_note(everything, [s for s in everything if s.name != "Return Policy Bypass"], True)
+    assert "Return Policy Bypass" in replay and "no recorded run" in replay
+    assert _left_out_note(everything, everything, True) == ""

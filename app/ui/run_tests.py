@@ -82,6 +82,20 @@ def _test_duration(turns: int) -> str:
     return "about a minute" if minutes <= 1 else f"about {minutes} minutes"
 
 
+def _left_out_note(everything, scenarios, has_target: bool) -> str:
+    """Say which tests of this mode are not included and why, so 10 of 11 is not a mystery."""
+    included = {scenario.name for scenario in scenarios}
+    runnable = {s.name for s in scenarios_for_target(everything, has_target=has_target)}
+    reasons = []
+    for scenario in everything:
+        if scenario.name in included:
+            continue
+        why = ("needs a connected chatbot; the simulator cannot run it" if scenario.name not in runnable
+               else "no recorded run of it in the demo yet")
+        reasons.append(f"**{scenario.name}** ({why})")
+    return ("Not included: " + "; ".join(reasons) + ".") if reasons else ""
+
+
 def _demo_quota():
     """The demo's daily allowance, or None for company accounts or when unknown."""
     try:
@@ -282,18 +296,18 @@ def render(simulations_data):
         scenarios = select_scenarios(
             "pick", has_target=has_target, chosen_names=chosen_names
         )
-    elif assessment_mode == "Focused Test":
-        scenarios = select_scenarios(
-            "focused", has_target=has_target, category=selected_category
-        )
-    elif assessment_mode == QUICK_MODE:
-        scenarios = select_scenarios("quick", has_target=has_target)
     else:
-        scenarios = select_scenarios("full", has_target=has_target)
+        mode = {"Focused Test": "focused", QUICK_MODE: "quick"}.get(assessment_mode, "full")
+        scenarios = select_scenarios(mode, has_target=has_target, category=selected_category)
+        everything = select_scenarios(mode, has_target=True, category=selected_category)
 
     if replay:
         recorded = _recorded_tests(quota, selected_target)
         scenarios = [scenario for scenario in scenarios if scenario.name in recorded]
+    if assessment_mode != "Pick specific tests":
+        note = _left_out_note(everything, scenarios, has_target)
+        if note:
+            st.caption(note)
 
     st.markdown("#### Included simulator scenarios")
     if not scenarios:

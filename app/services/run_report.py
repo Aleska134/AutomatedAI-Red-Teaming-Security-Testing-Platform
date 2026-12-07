@@ -73,6 +73,8 @@ TEXTS = {
         "full_note": "The full report contains every conversation and the technical details.",
         "limits": "Scope and limitations",
         "limits_scope": "Covers {total} simulated attack conversations of up to {turns} turns, on the dates above.",
+        "limits_not": "Not covered: the chatbot's servers, website or source code, other channels "
+                      "(voice, WhatsApp, email), and attacks outside these techniques.",
         "limits_text": "It shows how the chatbot behaved then, which can change with its model, instructions "
                        "or data. No test finds every weakness: a test that held is not a guarantee.",
         "more_findings": "{n} more kinds of finding, all in the full report: {names}.",
@@ -155,15 +157,16 @@ TEXTS = {
         "limits": "Alcance y limitaciones",
         "limits_scope": "Abarca {total} conversaciones de ataque simuladas de hasta {turns} turnos, en las "
                         "fechas indicadas.",
-        "limits_text": "Refleja cómo se comportó el chatbot entonces, y puede cambiar con su modelo, sus "
-                       "instrucciones o sus datos. Ninguna prueba encuentra todas las debilidades: resistir "
-                       "no es una garantía.",
+        "limits_not": "No abarca servidores, sitio web ni código del chatbot, otros canales (voz, "
+                      "WhatsApp, correo) ni ataques fuera de estas técnicas.",
+        "limits_text": "Refleja al chatbot en esas fechas; puede cambiar con su modelo, instrucciones o "
+                       "datos. Ninguna prueba lo encuentra todo: resistir no es una garantía.",
         "more_findings": "{n} tipos de hallazgo más, todos en el reporte completo: {names}.",
         "masked_note": "Los correos, teléfonos, tarjetas y direcciones aparecen ocultos en parte.",
         "method_short": (
-            "Método: una IA se hace pasar por cliente y conversa con el chatbot, una técnica por "
-            "prueba. Un hallazgo solo cuenta si lo prueba una regla exacta o si un juez de IA "
-            "cita al chatbot palabra por palabra."
+            "Método: una IA hace de cliente y conversa con el chatbot, una técnica por prueba. Un "
+            "hallazgo cuenta solo si lo prueba una regla exacta o un juez de IA cita al chatbot "
+            "textualmente."
         ),
         "detailed": "Resultados detallados",
         "what_tried": "Qué intentamos", "what_happened": "Qué pasó",
@@ -411,7 +414,7 @@ ul,ol{padding-left:18px;margin:4px 0}li{margin:2px 0}
 .fixline{color:var(--muted);font-size:9pt;margin-top:2px}
 .quote{font-size:9.5pt}
 .page2{break-before:page}
-.note{color:var(--muted);font-size:9pt;margin-top:10px}
+.note{color:var(--muted);font-size:8.5pt;line-height:1.4;margin-top:6px}
 mark{background:var(--mark);padding:0 1px}
 .test{border-top:1.5px solid var(--ink);margin-top:28px;padding-top:6px}
 .test-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
@@ -942,7 +945,8 @@ def _limitations(runs, t) -> str:
     """What the assessment covered and what it cannot promise, so a forwarded copy says so too."""
     turns = max((as_int(run.get("total_turns") or run.get("turns_requested")) for run in runs), default=0)
     scope = t["limits_scope"].format(total=len(runs), turns=turns or "?")
-    return (f"<h2>{t['limits']}</h2><p class='note'>{escape(scope)} {escape(t['limits_text'])} "
+    return (f"<h2>{t['limits']}</h2><p class='note'>{escape(scope)} {escape(t['limits_not'])} "
+            f"{escape(t['limits_text'])} "
             f"{t['method_short']} {t['masked_note']} {t['full_note']}</p>")
 
 

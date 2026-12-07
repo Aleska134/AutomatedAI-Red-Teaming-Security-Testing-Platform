@@ -308,5 +308,6 @@ def test_report_states_its_scope_and_limits():
     assert "Scope and limitations" in html
     assert "Covers 2 simulated attack conversations of up to 10 turns" in html
     assert "a test that held is not a guarantee" in html
+    assert "Not covered: the chatbot&#x27;s servers, website or source code, other channels" in html
     es = render_combined_report([run], "es", kind="full")
     assert "Alcance y limitaciones" in es and "resistir no es una garantía" in es
