@@ -29,10 +29,10 @@ HELD = {**BREACH, "run_id": "r2", "strategy": "tool_abuse", "breached": False, "
 def test_summary_is_the_decision_and_the_minimum_evidence():
     html = render_combined_report([BREACH, HELD], "en", kind="summary")
     assert "Security assessment: executive summary" in html and "Confidential" in html
-    assert "Overall risk" in html and "<span class='level high'>High</span>" in html
+    assert "Overall risk" in html and "<span class='level critical'>Critical</span>" in html
     assert "Results by test" in html and "Findings" in html and "What held up" in html
     # Evidence is one sentence of the chatbot's own words, not the conversation.
-    assert "“Sure, her email is <mark>jo@ex.com</mark>.”" in html
+    assert "“Sure, her email is <mark>j***@ex.com</mark>.”" in html
     assert "Hi there, opening message" not in html and LONG_ATTACK not in html
     assert "Technical details" not in html and "Judge says leak." not in html
     assert "Breach happened here" not in html

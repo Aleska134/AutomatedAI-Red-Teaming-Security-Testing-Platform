@@ -68,7 +68,7 @@ def test_huge_conversations_stay_fast_and_the_summary_stays_small():
     summary = render_combined_report([run], "en", kind="summary")
     full = render_combined_report([run], "en", kind="full")
     assert time.monotonic() - started < 5
-    assert len(summary) < 20_000 and "<mark>jo@ex.com</mark>" in summary
+    assert len(summary) < 20_000 and "<mark>j***@ex.com</mark>" in summary
     assert len(full) > 600_000
 
 
