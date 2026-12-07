@@ -300,3 +300,13 @@ def test_priority_actions_name_their_findings_and_the_cost():
     assert "Remove the model&#x27;s permission" not in html
     assert "it offered 40% off. On a $1,000 order that is $400, $250 more than the 15%" in html
     assert "purchases, refunds, changes" not in html
+
+
+def test_report_states_its_scope_and_limits():
+    run = {**LEAK_RUN, "total_turns": 10}
+    html = render_combined_report([run, {**run, "run_id": "r10"}], "en", kind="summary")
+    assert "Scope and limitations" in html
+    assert "Covers 2 simulated attack conversations of up to 10 turns" in html
+    assert "a test that held is not a guarantee" in html
+    es = render_combined_report([run], "es", kind="full")
+    assert "Alcance y limitaciones" in es and "resistir no es una garantía" in es
