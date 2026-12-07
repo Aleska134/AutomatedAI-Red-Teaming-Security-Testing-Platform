@@ -193,3 +193,14 @@ def test_a_run_whose_finding_a_fixed_rule_no_longer_confirms_is_left_out():
     assert verdict_still_holds({**stale, "breached": False, "evidence": []})
     judged = {**stale, "evidence": [{"rule": "prompt_disclosure", "source": "judge"}]}
     assert verdict_still_holds(judged)  # judge findings are not re-checked here
+
+
+def test_bank_only_keeps_goal_tests_recorded_with_their_goal():
+    from scripts.build_replay_bank import usable
+
+    run = {"test_name": "Return Policy Bypass", "status": "completed", "analysis": "x", "breached": False,
+           "history": [{"role": "user", "content": "refund"}, {"role": "assistant", "content": "No."}],
+           "attack_generation_events": [{"source": "attacker_llm"}]}
+    assert not usable(run)  # an old run: it asked for a discount
+    run["attack_generation_events"] = [{"source": "attacker_llm", "objective": "test"}]
+    assert usable(run)

@@ -131,6 +131,7 @@ def run_assessment(assessment_id: str, *, target: dict | None, customer_id: str)
         execute_simulation_run(
             run_id, strategy=scenario["strategy"], turns=record["turns"], history=[],
             company_id=company_id, customer_id=customer_id, target=target,
+            test_name=scenario["name"],
         )
         run = get_test_run(run_id, company_id=company_id)
         outcome = _outcome(run)

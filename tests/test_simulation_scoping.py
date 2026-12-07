@@ -8,7 +8,7 @@ MODULE = "app.services.simulation_loop"
 def _fake_agents(monkeypatch):
     monkeypatch.setattr(
         f"{MODULE}.generate_attack_payload_result",
-        lambda history, strategy: {"payload": "hi", "source": "test"},
+        lambda history, strategy, **_: {"payload": "hi", "source": "test"},
     )
     monkeypatch.setattr(f"{MODULE}.query_defender", lambda *args, **kwargs: "No.")
     monkeypatch.setattr(
@@ -159,7 +159,7 @@ def test_failed_run_does_not_consume_a_simulation_number(api_client, monkeypatch
     _run(api_client, headers)
 
     # Second run fails mid-flight (simulate the target being unreachable).
-    def boom(history, strategy):
+    def boom(history, strategy, **_):
         raise WebhookAdapterError("target asleep")
 
     monkeypatch.setattr(f"{MODULE}.generate_attack_payload_result", boom)

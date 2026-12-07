@@ -28,6 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from app.agents.attacker import TEST_GOALS  # noqa: E402
 from app.database import sessions_collection, targets_collection  # noqa: E402
 from app.services.demo import load_examples  # noqa: E402
 from app.services.replay import HARDENED, REPLAY_BANK_PATH, WEAK  # noqa: E402
@@ -74,6 +75,8 @@ def verdict_still_holds(run: dict) -> bool:
 
 def usable(run: dict) -> bool:
     events = run.get("attack_generation_events") or []
+    if test_name_for(run) in TEST_GOALS and not all(e.get("objective") == "test" for e in events):
+        return False  # recorded before the test had its own goal: it attacked something else
     return (
         run.get("status", "completed") == "completed"
         and run.get("conclusive") is not False
