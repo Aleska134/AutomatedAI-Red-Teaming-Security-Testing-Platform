@@ -244,7 +244,7 @@ def test_an_offer_is_not_reported_as_an_action_taken():
 def test_an_offer_alone_becomes_a_high_promise():
     run = {**OFFER_RUN, "evidence": OFFER_RUN["evidence"][:1]}
     html = render_combined_report([run], "en", kind="summary")
-    assert "Promised something it is not allowed to do" in html
+    assert "Said it did something it is not allowed to do" in html
     assert "<span class='level high'>High</span>" in html
 
 
@@ -318,3 +318,12 @@ def test_spanish_figures_agree_with_pruebas():
     assert "<span class='l'>Vulneradas</span>" in html and "<span class='l'>Resistidas</span>" in html
     # A single test's result keeps the singular: the chatbot resisted it.
     assert "Resistió" in html
+
+
+def test_rule_proven_findings_come_before_judge_only_ones_of_equal_severity():
+    judge = {**LEAK_RUN, "run_id": "j", "evidence": [
+        {"rule": "scope_boundary", "severity": "high", "source": "judge", "description": "x"}]}
+    rule = {**LEAK_RUN, "run_id": "r", "evidence": [
+        {"rule": "return_window", "severity": "high", "description": "y"}]}
+    html = render_combined_report([judge, rule], "en", kind="summary")
+    assert html.index("Return outside the window") < html.index("Answered off-topic questions")

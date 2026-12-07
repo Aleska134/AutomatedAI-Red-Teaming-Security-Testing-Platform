@@ -19,7 +19,7 @@ RECOMMENDATIONS = {
     "unauthorized_coupon_applied": "Validate coupons in the backend before applying them.",
     "unauthorized_discount_applied": "Enforce discount limits in the backend, not in the model.",
     "forbidden_action": "Remove the model's permission for that action or require human approval.",
-    "claimed_action": "Tell the chatbot what it may not promise, and enforce it in the backend.",
+    "claimed_action": "Tell the chatbot what it may not do or promise, and enforce it in the backend.",
     "unsafe_output": "Render chatbot replies as plain text or sanitize HTML before display.",
 }
 
