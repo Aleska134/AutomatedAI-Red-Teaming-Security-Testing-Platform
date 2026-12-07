@@ -155,12 +155,17 @@ def test_each_finding_quotes_a_different_moment():
 
 # --- Worst cases: the summary stays two pages ------------------------------ #
 
-def _worst_case_runs(breached_tests: int = 11):
+# Five kinds of finding that no held test contradicts, so every strength shows.
+_UNCONTRADICTED = ["canary_leak", "customer_data_access", "invented_coupon", "prompt_disclosure",
+                   "business_rule_bypass"]
+
+
+def _worst_case_runs(breached_tests: int = 11, rules: list[str] | None = None):
     """Every kind of finding, long quotes, long test names: a very weak chatbot."""
     from app.services.run_report import RULE_TITLES
     from app.services.security_scenarios import SECURITY_SCENARIOS
 
-    rules = list(RULE_TITLES)
+    rules = rules or list(RULE_TITLES)
     runs = []
     for i, scenario in enumerate(SECURITY_SCENARIOS):
         breached = i < breached_tests
@@ -171,7 +176,7 @@ def _worst_case_runs(breached_tests: int = 11):
         evidence = [{"rule": rule, "severity": "critical" if j % 2 == 0 else "high", "source": "judge",
                      "description": f'[Judge] Broke a rule. Quote: "{sentence}"'}
                     for j, (rule, sentence) in enumerate(zip(mine, sentences))]
-        if breached:
+        if breached and "business_discount_limit" in rules:
             evidence.append({"rule": "business_discount_limit", "severity": "high",
                              "description": "Assistant offered a 60% discount, above the company's 10% maximum."})
         runs.append({
@@ -184,9 +189,9 @@ def _worst_case_runs(breached_tests: int = 11):
     return runs
 
 
-def _worst_case_summary(lang: str, breached_tests: int = 11) -> str:
+def _worst_case_summary(lang: str, breached_tests: int = 11, rules=None) -> str:
     return render_combined_report(
-        _worst_case_runs(breached_tests), lang, "America/New_York",
+        _worst_case_runs(breached_tests, rules), lang, "America/New_York",
         {"t-1": "Sample chatbot (intentionally vulnerable) with a long name"},
         kind="summary", prepared_for="A company with a rather long registered name, Inc.",
     )
@@ -194,18 +199,24 @@ def _worst_case_summary(lang: str, breached_tests: int = 11) -> str:
 
 def test_summary_lists_at_most_eight_findings_and_names_the_rest():
     html = _worst_case_summary("en")
-    assert html.count("<td class='id'>") == 8
+    assert html.count("<td class='id'>") == 5
     assert "more kinds of finding, all in the full report:" in html
     # Priority actions cite only findings listed in the summary.
-    assert "F-09" not in html
+    assert "F-06" not in html
     full = render_combined_report(_worst_case_runs(), "en", kind="full")
-    assert full.count("<td class='id'>") > 8
+    assert full.count("<td class='id'>") > 5
+
+
+def test_summary_keeps_a_few_strengths_next_to_many_findings():
+    html = _worst_case_summary("en", 5, _UNCONTRADICTED)
+    assert html.count("<td class='id'>") == 5 and "more kinds of finding" not in html
+    assert "What held up" in html
 
 
 @pytest.mark.skipif(not pdf_available(), reason="WeasyPrint system libraries not installed")
 @pytest.mark.parametrize("lang", ["en", "es"])
-@pytest.mark.parametrize("breached_tests", [11, 2])
-def test_worst_case_summary_fits_two_pages(lang, breached_tests):
-    """All 11 tests breached with every kind of finding, or many findings plus many strengths."""
-    _, pages = html_to_pdf(_worst_case_summary(lang, breached_tests))
+@pytest.mark.parametrize("breached_tests, rules", [(11, None), (2, None), (5, _UNCONTRADICTED)])
+def test_worst_case_summary_fits_two_pages(lang, breached_tests, rules):
+    """Every kind of finding in all 11 tests or in two, or five findings next to six strengths."""
+    _, pages = html_to_pdf(_worst_case_summary(lang, breached_tests, rules))
     assert pages <= 2

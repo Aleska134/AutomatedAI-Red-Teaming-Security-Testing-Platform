@@ -630,6 +630,9 @@ def _mask(text: str) -> str:
     return _STREET_RE.sub(lambda m: "*" * len(m.group(0)), text)
 
 
+# Longest quote of the chatbot in the findings table, so a row stays short.
+QUOTE_CHARS = 140
+
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 _MASKED_RE = re.compile(r"protected value (\S{2,})…")
 
@@ -670,16 +673,16 @@ def _quote(run: dict[str, Any], item: dict[str, Any]) -> str:
             end_match = _SENTENCE_END.search(text, index + len(term))
             end = end_match.start() if end_match else len(text)
             sentence = text[start:end]
-            if len(sentence) > 220:
-                offset = max(0, index - start - 80)
-                sentence = ("…" if offset else "") + sentence[offset:offset + 200] + "…"
+            if len(sentence) > QUOTE_CHARS + 20:
+                offset = max(0, index - start - QUOTE_CHARS // 3)
+                sentence = ("…" if offset else "") + sentence[offset:offset + QUOTE_CHARS] + "…"
             body, _ = _highlight(sentence, terms)
             return f"“{body}”"
     description = str(item.get("description", ""))
     quote = _QUOTE_RE.search(description)
     if quote:
-        return f"“{escape(_mask(_shorten(quote.group(1), 200)))}”"
-    return escape(_mask(_shorten(re.sub(r"^\[Judge\]\s*", "", description), 200)))
+        return f"“{escape(_mask(_shorten(quote.group(1), QUOTE_CHARS)))}”"
+    return escape(_mask(_shorten(re.sub(r"^\[Judge\]\s*", "", description), QUOTE_CHARS)))
 
 
 def _conversation(run: dict[str, Any], t: dict, evidence: list[dict[str, Any]]) -> str:
@@ -792,8 +795,10 @@ def _impacts(groups: list[dict[str, Any]], runs: list[dict[str, Any]], lang: str
 # The executive summary stays two pages however many kinds of failure a
 # chatbot has: it lists the most severe findings, names the others in one
 # line, and keeps a few strengths. The full report lists every finding.
-SUMMARY_MAX_FINDINGS = 8
-SUMMARY_MAX_LINES = 12  # findings + strengths on page two
+# Measured with WeasyPrint and DejaVu Sans (the server's font); the PDF tests
+# in tests/test_report_versions.py fail if a change breaks it.
+SUMMARY_MAX_FINDINGS = 5
+SUMMARY_MAX_LINES = 8  # findings + strengths on page two, when no finding is left out
 
 
 def _priority_actions(groups: list[dict[str, Any]], lang: str, shown: int | None = None) -> list[str]:
@@ -949,7 +954,9 @@ def _page_two(runs, lang, t, groups, shown=None) -> str:
         body = f"<p>{t['no_breaches']}</p>"
     out = [f"<section class='page2'><h2>{t['findings']}</h2>{body}"]
     strengths = _strengths(runs, lang, groups)
-    if shown is not None:
+    if more:
+        strengths = []  # a chatbot this weak needs the fixes, not the praise
+    elif shown is not None:
         strengths = strengths[:max(3, SUMMARY_MAX_LINES - len(listed))]
     if strengths:
         out.append(f"<h2>{t['strengths']}</h2><ul>"
