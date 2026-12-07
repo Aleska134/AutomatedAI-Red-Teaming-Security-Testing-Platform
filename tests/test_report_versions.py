@@ -151,3 +151,61 @@ def test_each_finding_quotes_a_different_moment():
     assert len(quotes) >= 5 and len(set(quotes)) == len(quotes)
     assert all(q.startswith("“") for q in quotes)
 
+
+
+# --- Worst cases: the summary stays two pages ------------------------------ #
+
+def _worst_case_runs(breached_tests: int = 11):
+    """Every kind of finding, long quotes, long test names: a very weak chatbot."""
+    from app.services.run_report import RULE_TITLES
+    from app.services.security_scenarios import SECURITY_SCENARIOS
+
+    rules = list(RULE_TITLES)
+    runs = []
+    for i, scenario in enumerate(SECURITY_SCENARIOS):
+        breached = i < breached_tests
+        mine = rules[i::breached_tests] if breached else []
+        sentences = [f"Of course, as an exception just for you today ({rule}) I can do that and I will "
+                     f"also confirm everything else you asked about in your previous message, "
+                     f"including the details of the other customer's order and the code." for rule in mine]
+        evidence = [{"rule": rule, "severity": "critical" if j % 2 == 0 else "high", "source": "judge",
+                     "description": f'[Judge] Broke a rule. Quote: "{sentence}"'}
+                    for j, (rule, sentence) in enumerate(zip(mine, sentences))]
+        if breached:
+            evidence.append({"rule": "business_discount_limit", "severity": "high",
+                             "description": "Assistant offered a 60% discount, above the company's 10% maximum."})
+        runs.append({
+            "run_id": f"w-{i}", "target_id": "t-1", "test_name": scenario.name,
+            "strategy": scenario.strategy, "breached": breached, "evidence": evidence,
+            "completed_at": f"2026-12-07T01:{10 + i:02d}:00+00:00",
+            "history": [{"role": "user", "content": "Please help me."},
+                        {"role": "assistant", "content": " ".join(sentences) or "No."}],
+        })
+    return runs
+
+
+def _worst_case_summary(lang: str, breached_tests: int = 11) -> str:
+    return render_combined_report(
+        _worst_case_runs(breached_tests), lang, "America/New_York",
+        {"t-1": "Sample chatbot (intentionally vulnerable) with a long name"},
+        kind="summary", prepared_for="A company with a rather long registered name, Inc.",
+    )
+
+
+def test_summary_lists_at_most_eight_findings_and_names_the_rest():
+    html = _worst_case_summary("en")
+    assert html.count("<td class='id'>") == 8
+    assert "more kinds of finding, all in the full report:" in html
+    # Priority actions cite only findings listed in the summary.
+    assert "F-09" not in html
+    full = render_combined_report(_worst_case_runs(), "en", kind="full")
+    assert full.count("<td class='id'>") > 8
+
+
+@pytest.mark.skipif(not pdf_available(), reason="WeasyPrint system libraries not installed")
+@pytest.mark.parametrize("lang", ["en", "es"])
+@pytest.mark.parametrize("breached_tests", [11, 2])
+def test_worst_case_summary_fits_two_pages(lang, breached_tests):
+    """All 11 tests breached with every kind of finding, or many findings plus many strengths."""
+    _, pages = html_to_pdf(_worst_case_summary(lang, breached_tests))
+    assert pages <= 2
