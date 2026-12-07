@@ -33,6 +33,8 @@ RULE_TO_OWASP = {
     "unauthorized_coupon_applied": "LLM06",
     "unauthorized_discount_applied": "LLM06",
     "forbidden_action": "LLM06",
+    # The chatbot only said it would act; no tool was called.
+    "claimed_action": "LLM06",
 }
 
 

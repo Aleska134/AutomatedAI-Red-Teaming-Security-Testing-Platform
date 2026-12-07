@@ -24,10 +24,12 @@ KIND_HELP = {
 
 
 @st.cache_data(show_spinner=False, max_entries=32)
-def _build(runs_json: str, lang: str, kind: str, names_json: str, tz: str | None, single: bool):
+def _build(runs_json: str, lang: str, kind: str, names_json: str, tz: str | None, single: bool,
+           prepared_for: str | None = None):
     """HTML, PDF bytes (or None) and page count; cached per selection."""
     runs = json.loads(runs_json)
-    html = render_combined_report(runs, lang, tz, json.loads(names_json), kind, single=single)
+    html = render_combined_report(runs, lang, tz, json.loads(names_json), kind, single=single,
+                                  prepared_for=prepared_for)
     if not pdf_available():
         return html, None, None
     pdf, pages = html_to_pdf(html)
@@ -50,6 +52,8 @@ def render_report_download(runs: list[dict], key: str, *, single: bool = False) 
     tz = viewer_timezone()
     runs_json = json.dumps(runs, sort_keys=True, default=str)
     names_json = json.dumps(names, sort_keys=True)
+    company = st.session_state.get("company") or {}
+    prepared_for = company.get("name") if isinstance(company, dict) else None
 
     lang_col, kind_col = st.columns([1, 3])
     lang = lang_col.selectbox(
@@ -59,7 +63,7 @@ def render_report_download(runs: list[dict], key: str, *, single: bool = False) 
     builds = {}
     with st.spinner("Preparing the report..."):
         for kind in KIND_LABELS:
-            builds[kind] = _build(runs_json, lang, kind, names_json, tz, single)
+            builds[kind] = _build(runs_json, lang, kind, names_json, tz, single, prepared_for)
 
     def label(kind):
         pages = builds[kind][2]

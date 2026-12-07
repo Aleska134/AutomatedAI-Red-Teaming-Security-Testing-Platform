@@ -399,7 +399,9 @@ def get_test_run_report(
     if run is None:
         raise HTTPException(status_code=404, detail=f"Test run {run_id} not found.")
     names = {t["target_id"]: t["name"] for t in list_targets(run.get("company_id") or "")}
-    html = render_run_report(run, lang, target_names=names, kind=kind)
+    company = principal["company"]
+    prepared_for = company.get("name") if run.get("company_id") == company.get("company_id") else None
+    html = render_run_report(run, lang, target_names=names, kind=kind, prepared_for=prepared_for)
     day = date.fromisoformat(str(run_time(run) or date.today().isoformat())[:10])
     filename = report_filename(kind, names.get(run.get("target_id"), ""), day, lang, format)
     disposition = {"Content-Disposition": f'attachment; filename="{filename}"'}
