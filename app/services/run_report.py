@@ -141,7 +141,7 @@ TEXTS = {
                        "pudieron evaluar.",
             "empty": "No se completó ninguna prueba.",
         },
-        "tests_run": "Pruebas", "breaches": "Vulneradas", "held": "Resistió",
+        "tests_run": "Pruebas", "breaches": "Vulneradas", "held": "Resistidas",
         "inconclusive_n": "No concluyentes",
         "means": "Impacto para la empresa",
         "fix_first": "Acciones prioritarias",

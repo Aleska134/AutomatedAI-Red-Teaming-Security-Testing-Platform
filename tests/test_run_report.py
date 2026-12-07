@@ -311,3 +311,10 @@ def test_report_states_its_scope_and_limits():
     assert "Not covered: the chatbot&#x27;s servers, website or source code, other channels" in html
     es = render_combined_report([run], "es", kind="full")
     assert "Alcance y limitaciones" in es and "resistir no es una garantía" in es
+
+
+def test_spanish_figures_agree_with_pruebas():
+    html = render_combined_report([LEAK_RUN, {**LEAK_RUN, "run_id": "h", "breached": False, "evidence": []}], "es")
+    assert "<span class='l'>Vulneradas</span>" in html and "<span class='l'>Resistidas</span>" in html
+    # A single test's result keeps the singular: the chatbot resisted it.
+    assert "Resistió" in html
