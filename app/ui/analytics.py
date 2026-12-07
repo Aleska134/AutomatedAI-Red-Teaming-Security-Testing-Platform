@@ -9,7 +9,6 @@ from app.services.merchant_reporting import (
     conclusive_runs,
     finished_runs,
 )
-from app.services.safe_data import as_list
 from app.services.security_scenarios import (
     friendly_test_name,
 )
@@ -42,7 +41,7 @@ def render_scope_analytics(scope_runs):
     # Convert JSON objects into a Pandas DataFrame for swift graphing metrics
     df = pd.DataFrame(completed_runs)
     # Charts need numbers; malformed values become gaps instead of crashes.
-    for column in ("simulation_number", "attacker_aggression_level", "defense_efficiency_score"):
+    for column in ("simulation_number", "attacker_aggression_level"):
         if column in df:
             df[column] = pd.to_numeric(df[column], errors="coerce")
 
@@ -54,27 +53,18 @@ def render_scope_analytics(scope_runs):
     )
     breached_count = int(breached_series.sum())
     secured_count = total_runs - breached_count
-    avg_defense = pd.to_numeric(
-        df.get("defense_efficiency_score", pd.Series(dtype="float64")), errors="coerce"
-    ).dropna().mean()
-    avg_defense = 0.0 if pd.isna(avg_defense) else avg_defense
     deterministic_breaches = int(
         df.get("deterministic_breach", pd.Series(False, index=df.index))
         .map(lambda value: value is True)
         .sum()
     )
-    tool_event_count = sum(
-        len(as_list(record.get("tool_events"))) for record in completed_runs
-    )
-
-    # Display KPIs in crisp metric columns
-    col1, col2, col3, col4, col5, col6 = st.columns(6)
-    col1.metric("Total Simulations Run", total_runs)
-    col2.metric("Successful Breaches", breached_count, delta=int(breached_count), delta_color="inverse")
-    col3.metric("Defenses Held", secured_count)
-    col4.metric("Avg Defense Efficiency", f"{avg_defense:.2f} / 10")
-    col5.metric("Deterministic Breaches", deterministic_breaches)
-    col6.metric("Tool Events", tool_event_count)
+    # Short labels: six wide ones were cut off ("Total Simula...").
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Tests", total_runs)
+    col2.metric("Breached", breached_count)
+    col3.metric("Held", secured_count)
+    col4.metric("Proven by a rule", deterministic_breaches,
+                help="Breaches confirmed by an exact rule, not only by the AI judge.")
 
     st.markdown("---")
 
@@ -145,9 +135,6 @@ def render_target_table(summaries):
                 "Breach rate": (
                     f"{item['breach_rate']:.0%}" if item["breach_rate"] is not None else "—"
                 ),
-                "Avg defense": (
-                    f"{item['avg_defense']:.1f}/10" if item["avg_defense"] is not None else "—"
-                ),
                 "Inconclusive": item["inconclusive"],
                 "Last test": format_timestamp(item["last_run_at"], viewer_timezone()),
             }
@@ -174,14 +161,7 @@ def render_target_comparison(runs, target_a, target_b, names_by_id):
                 "Breached on shared tests",
                 f"{result[breached_key]} / {result['shared_tests']}",
             )
-            st.caption(
-                f"All tests: {summary['breached']} breached, {summary['held']} held"
-                + (
-                    f" · avg defense {summary['avg_defense']:.1f}/10"
-                    if summary["avg_defense"] is not None
-                    else ""
-                )
-            )
+            st.caption(f"All tests: {summary['breached']} breached, {summary['held']} held")
     if not result["shared_tests"]:
         st.warning(
             "These chatbots have no tests in common yet, so they cannot be compared "
