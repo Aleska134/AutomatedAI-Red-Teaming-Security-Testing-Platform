@@ -105,9 +105,15 @@ def _chat_model() -> str:
 
 
 def _extra_body() -> dict:
-    """Ollama: switch reasoning off unless OLLAMA_THINK asks for it."""
+    """Ollama: keep the model's reasoning out of the reply unless OLLAMA_THINK asks for it.
+
+    ``think: false`` is Ollama's own switch. Recent Ollama versions (0.40)
+    ignore ``reasoning_effort: "none"`` on the OpenAI-compatible endpoint and
+    put qwen3's reasoning *into* the reply, so attack messages came out as
+    9,000 characters of planning that chatbots reject.
+    """
     if get_provider() == PROVIDER_OLLAMA and not _ollama_thinks():
-        return {"reasoning_effort": "none"}
+        return {"think": False}
     return {}
 
 
