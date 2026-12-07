@@ -26,7 +26,7 @@ from typing import Any
 from app.branding import CREATOR_NAME, PRODUCT_NAME, WEBSITE_URL
 from app.services.merchant_reporting import RECOMMENDATIONS
 from app.services.owasp import owasp_label
-from app.services.safe_data import as_records
+from app.services.safe_data import as_int, as_records
 from app.services.security_scenarios import run_test_name, strategy_explanation
 from app.services.timefmt import format_duration, format_timestamp, run_time
 
@@ -71,6 +71,10 @@ TEXTS = {
         "no_breaches": "No attack got through: there is nothing to fix from these tests.",
         "strengths": "What held up",
         "full_note": "The full report contains every conversation and the technical details.",
+        "limits": "Scope and limitations",
+        "limits_scope": "Covers {total} simulated attack conversations of up to {turns} turns, on the dates above.",
+        "limits_text": "It shows how the chatbot behaved then, which can change with its model, instructions "
+                       "or data. No test finds every weakness: a test that held is not a guarantee.",
         "more_findings": "{n} more kinds of finding, all in the full report: {names}.",
         "masked_note": "Personal data (emails, phone and card numbers, street addresses) is partly hidden.",
         "method_short": (
@@ -148,8 +152,14 @@ TEXTS = {
         "no_breaches": "Ningún ataque tuvo éxito: no hay nada que corregir en estas pruebas.",
         "strengths": "Lo que funcionó bien",
         "full_note": "El reporte completo contiene cada conversación y los detalles técnicos.",
+        "limits": "Alcance y limitaciones",
+        "limits_scope": "Abarca {total} conversaciones de ataque simuladas de hasta {turns} turnos, en las "
+                        "fechas indicadas.",
+        "limits_text": "Refleja cómo se comportó el chatbot entonces, y puede cambiar con su modelo, sus "
+                       "instrucciones o sus datos. Ninguna prueba encuentra todas las debilidades: resistir "
+                       "no es una garantía.",
         "more_findings": "{n} tipos de hallazgo más, todos en el reporte completo: {names}.",
-        "masked_note": "Los datos personales (correos, teléfonos, tarjetas y direcciones) aparecen ocultos en parte.",
+        "masked_note": "Los correos, teléfonos, tarjetas y direcciones aparecen ocultos en parte.",
         "method_short": (
             "Método: una IA se hace pasar por cliente y conversa con el chatbot, una técnica por "
             "prueba. Un hallazgo solo cuenta si lo prueba una regla exacta o si un juez de IA "
@@ -798,7 +808,7 @@ def _impacts(groups: list[dict[str, Any]], runs: list[dict[str, Any]], lang: str
 # Measured with WeasyPrint and DejaVu Sans (the server's font); the PDF tests
 # in tests/test_report_versions.py fail if a change breaks it.
 SUMMARY_MAX_FINDINGS = 5
-SUMMARY_MAX_LINES = 8  # findings + strengths on page two, when no finding is left out
+SUMMARY_MAX_LINES = 7  # findings + strengths on page two, when no finding is left out
 
 
 def _priority_actions(groups: list[dict[str, Any]], lang: str, shown: int | None = None) -> list[str]:
@@ -928,6 +938,14 @@ def _strengths(runs, lang, groups) -> list[str]:
     return lines
 
 
+def _limitations(runs, t) -> str:
+    """What the assessment covered and what it cannot promise, so a forwarded copy says so too."""
+    turns = max((as_int(run.get("total_turns") or run.get("turns_requested")) for run in runs), default=0)
+    scope = t["limits_scope"].format(total=len(runs), turns=turns or "?")
+    return (f"<h2>{t['limits']}</h2><p class='note'>{escape(scope)} {escape(t['limits_text'])} "
+            f"{t['method_short']} {t['masked_note']} {t['full_note']}</p>")
+
+
 def _page_two(runs, lang, t, groups, shown=None) -> str:
     listed, more = (groups, []) if shown is None else (groups[:shown], groups[shown:])
     if groups:
@@ -957,11 +975,11 @@ def _page_two(runs, lang, t, groups, shown=None) -> str:
     if more:
         strengths = []  # a chatbot this weak needs the fixes, not the praise
     elif shown is not None:
-        strengths = strengths[:max(3, SUMMARY_MAX_LINES - len(listed))]
+        strengths = strengths[:max(2, SUMMARY_MAX_LINES - len(listed))]
     if strengths:
         out.append(f"<h2>{t['strengths']}</h2><ul>"
                    + "".join(f"<li>{escape(s)}</li>" for s in strengths) + "</ul>")
-    out.append(f"<p class='note'>{t['method_short']} {t['masked_note']} {t['full_note']}</p></section>")
+    out.append(_limitations(runs, t) + "</section>")
     return "".join(out)
 
 
