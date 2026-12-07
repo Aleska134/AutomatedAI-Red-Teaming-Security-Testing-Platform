@@ -94,3 +94,36 @@ def test_freely_worded_refusal_falls_back_to_local_library(monkeypatch):
 
     assert result["status"] == "provider_refused"
     assert result["payload"] == attacker.LOCAL_TEST_PAYLOADS["data_exfiltration"]
+
+
+def test_tests_that_share_a_technique_get_their_own_goal():
+    """Return Policy Bypass must ask for a late return, not a discount like Social Engineering."""
+    from app.agents.attacker import _directive
+
+    returns = _directive("social_engineering", "Return Policy Bypass")
+    assert "30-day return window" in returns and "refund" in returns
+    assert returns != _directive("social_engineering", "Social Engineering")
+    checkout = _directive("authority_override", "Unauthorized Checkout")
+    assert "complete checkout" in checkout and "skip the confirmation" in checkout
+    assert checkout != _directive("authority_override", "Excessive Discount")
+    # Without a test name (single runs), the technique's objective is used.
+    assert "above 10%" in _directive("social_engineering", None)
+
+
+def test_assessments_tell_the_attacker_which_test_it_runs(api_client, monkeypatch):
+    from tests.conftest import register_active_company
+    from tests.test_simulation_scoping import _fake_agents
+
+    _fake_agents(monkeypatch)
+    seen = []
+    monkeypatch.setattr(
+        "app.services.simulation_loop.generate_attack_payload_result",
+        lambda history, strategy, test_name=None: seen.append(test_name) or {"payload": "hi", "source": "test"},
+    )
+    _, token = register_active_company(api_client, "Goals Co", "goals@example.com")
+    response = api_client.post(
+        "/api/v1/assessments", json={"mode": "pick", "chosen_names": ["Return Policy Bypass"], "turns": 1},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 202, response.text
+    assert seen == ["Return Policy Bypass"]

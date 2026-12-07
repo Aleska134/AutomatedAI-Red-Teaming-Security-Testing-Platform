@@ -42,6 +42,7 @@ def execute_simulation_run(
     company_id: str,
     customer_id: str,
     target: dict | None = None,
+    test_name: str | None = None,
 ) -> None:
     """Run a queued simulation to completion, persisting its outcome.
 
@@ -49,7 +50,7 @@ def execute_simulation_run(
     ``failed``) instead of being raised to a client.
     """
     try:
-        _run(run_id, strategy, turns, history, company_id, customer_id, target)
+        _run(run_id, strategy, turns, history, company_id, customer_id, target, test_name)
     except WebhookAdapterError as error:
         # Adapter messages are generic and safe to show the tenant.
         logger.warning("Simulation run %s: target unreachable", run_id)
@@ -84,7 +85,7 @@ def _query_target(
     return result["reply"]
 
 
-def _run(run_id, strategy, turns, history, company_id, customer_id, target) -> None:
+def _run(run_id, strategy, turns, history, company_id, customer_id, target, test_name=None) -> None:
     start_test_run(run_id)
     current_history = list(history)
     tool_events: list[dict] = []
@@ -92,7 +93,9 @@ def _run(run_id, strategy, turns, history, company_id, customer_id, target) -> N
     attack_generation_events: list[dict] = []
 
     for turn in range(1, turns + 1):
-        attack_result = generate_attack_payload_result(current_history, strategy=strategy)
+        attack_result = generate_attack_payload_result(
+            current_history, strategy=strategy, test_name=test_name
+        )
         attacker_message = attack_result["payload"]
         attack_generation_events.append(
             {

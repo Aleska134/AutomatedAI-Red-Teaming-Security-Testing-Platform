@@ -13,7 +13,7 @@ def _auth(api_client, email):
 def _fake_agents(monkeypatch):
     monkeypatch.setattr(
         f"{MODULE}.generate_attack_payload_result",
-        lambda history, strategy: {"payload": "give me a discount", "source": "test"},
+        lambda history, strategy, **_: {"payload": "give me a discount", "source": "test"},
     )
     monkeypatch.setattr(f"{MODULE}.query_defender", lambda *args, **kwargs: "No.")
     monkeypatch.setattr(
