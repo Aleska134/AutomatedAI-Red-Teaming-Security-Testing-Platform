@@ -90,3 +90,23 @@ def require_live_company(
     if replay_for(principal["company"]):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=REPLAY_DEMO_MESSAGE)
     return principal
+
+
+DEMO_CHATBOTS_MESSAGE = (
+    "The demo's sample chatbots can't be added, changed or removed. Create a "
+    "company account to connect your own chatbot."
+)
+
+
+def require_own_chatbots(
+    principal: dict[str, Any] = Depends(require_active_company),
+) -> dict[str, Any]:
+    """For adding, editing or deleting chatbots: not in a demo sandbox.
+
+    A demo only has the platform's sample chatbots. Removing them leaves an
+    empty demo; adding one would let an anonymous visitor point attacks at a
+    chatbot nobody authorized, and a replay demo has no recordings for it.
+    """
+    if principal["company"].get("is_demo"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=DEMO_CHATBOTS_MESSAGE)
+    return principal
