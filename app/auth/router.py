@@ -8,6 +8,7 @@ from app.auth.dependencies import (
     require_active_company,
     require_admin,
     require_live_company,
+    require_own_chatbots,
 )
 from app.auth.rate_limit import (
     demo_limiter,
@@ -299,7 +300,7 @@ def _validated_connector(config) -> dict | None:
 @router.post("/targets", response_model=TargetView, status_code=status.HTTP_201_CREATED)
 def create_company_target(
     payload: TargetCreateRequest,
-    principal: dict = Depends(require_live_company),
+    principal: dict = Depends(require_own_chatbots),
 ):
     if not payload.authorization_confirmed:
         raise HTTPException(
@@ -333,7 +334,7 @@ def list_company_targets(principal: dict = Depends(require_active_company)):
 def update_company_target(
     target_id: str,
     payload: TargetUpdateRequest,
-    principal: dict = Depends(require_live_company),
+    principal: dict = Depends(require_own_chatbots),
 ):
     """Update a saved target in place. Scoped to the company (a tenant can only
     edit its own targets). Omitted fields are left unchanged; an empty
@@ -371,7 +372,7 @@ def update_company_target(
 @router.delete("/targets/{target_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_company_target(
     target_id: str,
-    principal: dict = Depends(require_active_company),
+    principal: dict = Depends(require_own_chatbots),
 ):
     """Remove a saved target. Scoped to the company, so one tenant can never
     delete another tenant's target (delete_target checks ownership)."""

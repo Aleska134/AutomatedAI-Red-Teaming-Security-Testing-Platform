@@ -115,6 +115,36 @@ def test_a_replay_demo_cannot_reach_a_live_chatbot_or_model(api_client, demo_use
     assert "company account" in response.json()["detail"]
 
 
+@pytest.mark.parametrize("method, body", [
+    ("patch", {"name": "Renamed", "authorization_confirmed": True}),
+    ("delete", None),
+])
+def test_the_sample_chatbots_cannot_be_changed_or_removed(api_client, demo_user, method, body):
+    before = _targets(api_client, demo_user["headers"])
+    target_id = before[DEMO_CHATBOT_NAME]
+    kwargs = {"headers": demo_user["headers"]}
+    if body is not None:
+        kwargs["json"] = body
+    response = getattr(api_client, method)(f"/api/v1/targets/{target_id}", **kwargs)
+    assert response.status_code == 403
+    assert "company account" in response.json()["detail"]
+    assert _targets(api_client, demo_user["headers"]) == before
+
+
+def test_a_company_account_still_manages_its_chatbots(api_client, monkeypatch):
+    monkeypatch.setattr("app.auth.router.validate_webhook_url", lambda url: None)
+    _, token = register_active_company(api_client, "Own shop", "owner@own.example.com")
+    headers = _headers(token)
+    created = api_client.post("/api/v1/targets", headers=headers, json={
+        "name": "Mine", "webhook_url": "https://x.example.com/chat",
+        "authorization_confirmed": True})
+    assert created.status_code == 201, created.text
+    target_id = created.json()["target_id"]
+    assert api_client.patch(f"/api/v1/targets/{target_id}", headers=headers,
+                            json={"name": "Mine 2"}).status_code == 200
+    assert api_client.delete(f"/api/v1/targets/{target_id}", headers=headers).status_code == 204
+
+
 def test_the_demo_chatbot_connection_test_is_not_live_either(api_client, demo_user):
     target_id = api_client.get("/api/v1/targets", headers=demo_user["headers"]).json()[0]["target_id"]
     response = api_client.post(f"/api/v1/targets/{target_id}/test", headers=demo_user["headers"])

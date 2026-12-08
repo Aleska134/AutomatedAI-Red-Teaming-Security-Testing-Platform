@@ -377,3 +377,45 @@ def test_run_tests_says_which_tests_are_left_out_and_why():
     replay = _left_out_note(everything, [s for s in everything if s.name != "Return Policy Bypass"], True)
     assert "Return Policy Bypass" in replay and "no recorded run" in replay
     assert _left_out_note(everything, everything, True) == ""
+
+
+DEMO_COMPANY = {"name": "Demo shop 1", "is_demo": True, "status": "active"}
+
+
+def test_demo_chatbots_are_read_only_with_a_preview_of_connecting_your_own(monkeypatch):
+    from app.services.demo_shop import DEMO_BUSINESS_RULES, DEMO_HARDENED_CHATBOT_NAME
+
+    demo_targets = [
+        {**TARGET, "target_id": "t-2", "name": DEMO_HARDENED_CHATBOT_NAME,
+         "business_rules": DEMO_BUSINESS_RULES},
+        {**TARGET, "name": "Sample chatbot (intentionally vulnerable)",
+         "business_rules": DEMO_BUSINESS_RULES},
+    ]
+    monkeypatch.setattr("app.ui.my_chatbots.fetch_targets", lambda: demo_targets)
+    at = _render("chatbots", [], company=DEMO_COMPANY)
+    labels = [b.label for b in at.button]
+    assert not {"Edit", "Delete", "Test connection", "Save target"} & set(labels)
+    assert "Create a company account" in labels
+    assert not at.get("form")
+    text = " ".join(m.value for m in at.markdown)
+    assert "Valid coupons: TECH10" in text and "Maximum discount: 10%" in text
+    assert "jordan.demo" not in text  # protected values are counted, never shown
+    names = [m.value for m in at.markdown if m.value.startswith("**Sample chatbot")]
+    assert names[0] == "**Sample chatbot (intentionally vulnerable)**"
+    assert all(box.disabled for box in at.checkbox)
+    assert all(field.disabled for field in at.text_input)
+
+
+def test_creating_an_account_from_the_demo_leaves_it_and_opens_sign_up(monkeypatch):
+    monkeypatch.setattr("app.ui.my_chatbots.fetch_targets", lambda: [TARGET])
+    at = _render("chatbots", [], company=DEMO_COMPANY, access_token="demo-token")
+    at.button(key="demo-signup").click().run()
+    assert "access_token" not in at.session_state
+    assert at.query_params["start"] in ("signup", ["signup"])
+
+
+def test_company_accounts_keep_the_full_chatbot_manager():
+    at = _render("chatbots", [], company={"name": "Acme", "status": "active"})
+    labels = [b.label for b in at.button]
+    assert "Create a company account" not in labels
+    assert any("Register a chatbot target" in e.label for e in at.expander)
