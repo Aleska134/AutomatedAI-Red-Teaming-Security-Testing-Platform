@@ -241,13 +241,26 @@ def _forgot_password_form(api_base_url: str) -> None:
 
 
 @st.cache_data(ttl=300, show_spinner=False)
+def _demo_enabled(api_base_url: str) -> bool:
+    """The API's own answer. Raises when there is none, so a failure is never
+    cached: st.cache_data keeps return values only, not exceptions."""
+    response = requests.get(f"{api_base_url}/auth/demo", timeout=10)
+    response.raise_for_status()
+    return bool(response.json().get("enabled", False))
+
+
 def _demo_available(api_base_url: str) -> bool:
-    """Ask the API whether one-click demo sandboxes are offered."""
+    """Hide the demo only when the API says it is off.
+
+    A sleeping or slow server is no reason to hide it: the cached "no" used to
+    keep the demo button away from every visitor for five minutes, and the
+    website's "Try the demo" link led back to a page without one. Clicking
+    waits for the server and explains any error.
+    """
     try:
-        response = requests.get(f"{api_base_url}/auth/demo", timeout=60)
-        return response.status_code == 200 and response.json().get("enabled", False)
-    except Exception:  # noqa: BLE001 - an unreachable API just hides the button
-        return False
+        return _demo_enabled(api_base_url)
+    except Exception:  # noqa: BLE001 - unknown means offer it; the click reports errors
+        return True
 
 
 def _start_demo(api_base_url: str) -> None:

@@ -113,6 +113,10 @@ class _FakeResponse:
     def json(self):
         return self._payload
 
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(f"HTTP {self.status_code}")
+
 
 def _assessment(status, done):
     return {"assessment_id": "a-1", "status": status, "total": 3, "done": done, "breached": 1,
@@ -262,10 +266,12 @@ GATE = str(Path(__file__).parent / "ui" / "gate_script.py")
 def _gate(monkeypatch, start=None, demo_enabled=True):
     from app import frontend_auth
 
-    frontend_auth._demo_available.clear()
+    frontend_auth._demo_enabled.clear()
     posts = []
 
     def fake_get(url, **kwargs):
+        if demo_enabled is None:
+            raise TimeoutError("the API is still waking up")
         return _FakeResponse({"enabled": demo_enabled})
 
     def fake_post(url, **kwargs):
@@ -298,6 +304,38 @@ def test_without_the_link_nothing_starts_by_itself(monkeypatch):
 def test_demo_link_does_nothing_when_demos_are_off(monkeypatch):
     at, posts = _gate(monkeypatch, start="demo", demo_enabled=False)
     assert posts == [] and not at.exception
+
+
+def test_a_slow_api_still_opens_the_demo_from_the_website(monkeypatch):
+    # The status check timing out must not send visitors in a circle between
+    # the website and a sign-in page without a demo button.
+    at, posts = _gate(monkeypatch, start="demo", demo_enabled=None)
+    assert posts == ["http://api.test/api/v1/auth/demo"]
+    assert at.session_state["access_token"] == "demo-token"
+
+
+def test_a_failed_status_check_is_not_remembered(monkeypatch):
+    from app import frontend_auth
+
+    frontend_auth._demo_enabled.clear()
+    answers = [TimeoutError("asleep"), _FakeResponse({"enabled": True})]
+
+    def fake_get(url, **kwargs):
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr("app.frontend_auth.requests.get", fake_get)
+    assert frontend_auth._demo_available("http://api.test") is True
+    assert frontend_auth._demo_available("http://api.test") is True
+    assert answers == []  # asked again after the failure, not served from cache
+
+
+def test_the_demo_card_shows_while_the_api_is_unreachable(monkeypatch):
+    at, posts = _gate(monkeypatch, demo_enabled=None)
+    assert posts == []
+    assert any(b.label == "Try the demo" for b in at.button)
 
 
 def test_a_signup_link_renders_the_page_without_starting_a_demo(monkeypatch):
