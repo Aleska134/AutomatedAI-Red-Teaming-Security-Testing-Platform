@@ -30,8 +30,22 @@ apply_theme()
 
 # Authentication gate: unauthenticated users see sign in / create account /
 # forgot password, and the rest of the dashboard does not render.
+# It runs through a hidden menu: after signing out (or leaving the demo) the
+# browser otherwise keeps showing the dashboard menu of the last run. Every
+# dashboard address shows it, so a link to /chatbots is not "page not found".
+SIGNED_OUT_PATHS = ("home", "tests", "results", "chatbots", "help", "feedback", "admin")
+
+
+def _gate_page(path):
+    def run():
+        render_auth_gate(API_BASE_URL)
+
+    return st.Page(run, title=PRODUCT_NAME, url_path=path, default=path == "home")
+
+
 if not is_authenticated():
-    render_auth_gate(API_BASE_URL)
+    st.navigation([_gate_page(path) for path in SIGNED_OUT_PATHS], position="hidden").run()
+    st.stop()
 
 render_sidebar_profile(API_BASE_URL)
 

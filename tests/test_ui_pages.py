@@ -419,3 +419,20 @@ def test_company_accounts_keep_the_full_chatbot_manager():
     labels = [b.label for b in at.button]
     assert "Create a company account" not in labels
     assert any("Register a chatbot target" in e.label for e in at.expander)
+
+
+def test_the_whole_app_signed_out_shows_the_sign_in_page(monkeypatch):
+    # The sign-in page runs through its own hidden menu (so the dashboard menu
+    # disappears after signing out); AppTest cannot see the menu itself, so this
+    # checks that path renders the gate without errors.
+    from app import frontend_auth
+
+    frontend_auth._demo_enabled.clear()
+    monkeypatch.setattr("app.frontend_auth.requests.get",
+                        lambda url, **kw: _FakeResponse({"enabled": True}))
+    app_file = str(Path(__file__).parent.parent / "app" / "frontend.py")
+    at = AppTest.from_file(app_file, default_timeout=60)
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert any(b.label == "Try the demo" for b in at.button)
+    assert not at.sidebar.button  # no profile or Leave demo controls either
