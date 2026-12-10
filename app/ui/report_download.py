@@ -45,7 +45,7 @@ def _report_day(runs: list[dict]) -> date:
 
 
 def render_report_download(runs: list[dict], key: str, *, single: bool = False) -> None:
-    """Let the reader pick the short or full version and download it."""
+    """Both versions side by side, each with its own download buttons."""
     if not runs:
         return
     names = fetch_target_names()
@@ -55,8 +55,7 @@ def render_report_download(runs: list[dict], key: str, *, single: bool = False) 
     company = st.session_state.get("company") or {}
     prepared_for = company.get("name") if isinstance(company, dict) else None
 
-    lang_col, kind_col = st.columns([1, 3])
-    lang = lang_col.selectbox(
+    lang = st.columns([1, 3])[0].selectbox(
         "Report language", options=["en", "es"],
         format_func={"en": "English", "es": "Español"}.get, key=f"{key}-lang",
     )
@@ -65,35 +64,31 @@ def render_report_download(runs: list[dict], key: str, *, single: bool = False) 
         for kind in KIND_LABELS:
             builds[kind] = _build(runs_json, lang, kind, names_json, tz, single, prepared_for)
 
-    def label(kind):
-        pages = builds[kind][2]
-        return f"{KIND_LABELS[kind]}" + (f" · {pages} page{'s' if pages != 1 else ''}" if pages else "")
-
-    kind = kind_col.radio(
-        "Which version?", options=list(KIND_LABELS), format_func=label,
-        horizontal=True, key=f"{key}-kind",
-    )
-    kind_col.caption(KIND_HELP[kind])
-
-    html, pdf, _ = builds[kind]
     target_ids = {run.get("target_id") for run in runs}
     chatbot = names.get(next(iter(target_ids)), "") if len(target_ids) == 1 else ""
     day = _report_day(runs)
-    if pdf is not None:
-        st.download_button(
-            f"Download {KIND_LABELS[kind].lower()} (PDF)", data=pdf,
-            file_name=report_filename(kind, chatbot, day, lang, "pdf"),
-            mime="application/pdf", type="primary", key=f"{key}-pdf",
-        )
-        st.download_button(
-            "Download as HTML instead", data=html,
-            file_name=report_filename(kind, chatbot, day, lang, "html"),
-            mime="text/html", key=f"{key}-html",
-        )
-    else:
-        st.download_button(
-            f"Download {KIND_LABELS[kind].lower()} (HTML)", data=html,
-            file_name=report_filename(kind, chatbot, day, lang, "html"),
-            mime="text/html", type="primary", key=f"{key}-html",
-        )
+    # One button per version, each holding its own file. A version picker with a
+    # single button needed a rerun to swap the file, and a click before it
+    # finished downloaded the summary even with "Full report" selected.
+    columns = st.columns(len(KIND_LABELS))
+    for column, kind in zip(columns, KIND_LABELS):
+        html, pdf, pages = builds[kind]
+        with column.container(border=True):
+            size = f" · {pages} page{'s' if pages != 1 else ''}" if pages else ""
+            st.markdown(f"**{KIND_LABELS[kind]}**{size}")
+            st.caption(KIND_HELP[kind])
+            if pdf is not None:
+                st.download_button(
+                    "Download PDF", data=pdf,
+                    file_name=report_filename(kind, chatbot, day, lang, "pdf"),
+                    mime="application/pdf", type="primary" if kind == "summary" else "secondary",
+                    key=f"{key}-{kind}-pdf", on_click="ignore", width="stretch",
+                )
+            st.download_button(
+                "Download HTML" if pdf is not None else "Download (HTML)", data=html,
+                file_name=report_filename(kind, chatbot, day, lang, "html"),
+                mime="text/html", key=f"{key}-{kind}-html", on_click="ignore",
+                width="stretch", type="tertiary" if pdf is not None else "primary",
+            )
+    if builds["summary"][1] is None:
         st.caption("PDF is not available on this server; open the HTML and print it to PDF.")

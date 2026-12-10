@@ -84,11 +84,14 @@ def test_run_tests_renders_the_combined_report_after_an_assessment():
         "per_test": [{"name": "Customer Data Access", "outcome": "BREACHED"}],
         "run_ids": ["run-1"],
     })
-    labels = [b.label for b in at.get("download_button")]
-    assert any("executive summary" in label for label in labels), labels
-    at.radio(key="assessment-report-kind").set_value("full").run()
-    assert not at.exception
-    assert any("full report" in b.label for b in at.get("download_button"))
+    # Each version has its own buttons and its own file: no picker whose rerun
+    # a quick click could beat.
+    assert not [r for r in at.radio if r.key == "assessment-report-kind"]
+    protos = [b.proto for b in at.get("download_button")]
+    ids = {p.id for p in protos}
+    assert any("summary-" in i for i in ids) and any("full-" in i for i in ids), ids
+    urls = [p.url for p in protos]
+    assert len(set(urls)) == len(urls)  # four different files
 
 
 @pytest.mark.parametrize("page", ["results", "logs", "chatbots"])
