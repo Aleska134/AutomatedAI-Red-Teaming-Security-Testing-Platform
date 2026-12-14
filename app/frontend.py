@@ -16,7 +16,7 @@ from app.frontend_auth import (  # noqa: E402 - needs sys.path tweak above
     render_auth_gate,
     render_sidebar_profile,
 )
-from app.ui import feedback, guide, home, my_chatbots, nav, results, run_tests  # noqa: E402
+from app.ui import feedback, guide, home, my_chatbots, nav, results, run_tests, tour  # noqa: E402
 from app.ui.common import API_BASE_URL, fetch_all_simulations  # noqa: E402
 from app.ui.theme import apply_theme, brand_bar  # noqa: E402
 
@@ -64,10 +64,12 @@ if current_role() != "admin" and current_company().get("status") != "active":
 simulations_data = fetch_all_simulations(st.session_state.get("access_token", ""))
 
 
-def _page(module):
-    """Wrap a page module's ``render`` as the zero-argument callable Streamlit wants."""
+def _page(module, key):
+    """Wrap a page module's ``render`` as the zero-argument callable Streamlit wants,
+    with the demo tour's card (if it is on) at the top."""
 
     def run():
+        tour.render(key)
         module.render(simulations_data)
 
     return run
@@ -82,12 +84,12 @@ def _admin_page():
 # -------------------------------------------------------------------
 nav.pages.clear()
 nav.pages.update(
-    home=st.Page(_page(home), title="Home", icon=":material/home:", url_path="home", default=True),
-    tests=st.Page(_page(run_tests), title="Run tests", icon=":material/play_circle:", url_path="tests"),
-    results=st.Page(_page(results), title="Results", icon=":material/insights:", url_path="results"),
-    chatbots=st.Page(_page(my_chatbots), title="My chatbots", icon=":material/smart_toy:", url_path="chatbots"),
-    help=st.Page(_page(guide), title="Help", icon=":material/help:", url_path="help"),
-    feedback=st.Page(_page(feedback), title="Feedback", icon=":material/rate_review:", url_path="feedback"),
+    home=st.Page(_page(home, "home"), title="Home", icon=":material/home:", url_path="home", default=True),
+    tests=st.Page(_page(run_tests, "tests"), title="Run tests", icon=":material/play_circle:", url_path="tests"),
+    results=st.Page(_page(results, "results"), title="Results", icon=":material/insights:", url_path="results"),
+    chatbots=st.Page(_page(my_chatbots, "chatbots"), title="My chatbots", icon=":material/smart_toy:", url_path="chatbots"),
+    help=st.Page(_page(guide, "help"), title="Help", icon=":material/help:", url_path="help"),
+    feedback=st.Page(_page(feedback, "feedback"), title="Feedback", icon=":material/rate_review:", url_path="feedback"),
 )
 if current_role() == "admin":
     nav.pages["admin"] = st.Page(_admin_page, title="Admin", icon=":material/admin_panel_settings:", url_path="admin")

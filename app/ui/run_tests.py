@@ -4,6 +4,7 @@ import streamlit as st
 
 from app.frontend_auth import api_get, api_post, humanize_error
 from app.schemas import DEMO_MAX_TURNS, MAX_TURNS
+from app.services.demo_shop import DEMO_HARDENED_CHATBOT_NAME
 from app.services.security_scenarios import (
     get_categories,
     get_scenarios,
@@ -236,6 +237,9 @@ def render(simulations_data):
         st.info("You have not registered a chatbot yet; tests run on the built-in simulator.")
         st.page_link(nav.pages["chatbots"], label="Add your chatbot", icon=":material/smart_toy:")
     # A replay demo only has recordings of the sample chatbot.
+    if replay:
+        # The vulnerable sample first: it is the one a first test should hit.
+        targets = sorted(targets, key=lambda t: t.get("name") == DEMO_HARDENED_CHATBOT_NAME)
     target_options = ([] if replay and targets else [None]) + [t["target_id"] for t in targets]
     target_names = {t["target_id"]: f"{t['name']} ({t['webhook_url']})" for t in targets}
     selected_target = st.selectbox(

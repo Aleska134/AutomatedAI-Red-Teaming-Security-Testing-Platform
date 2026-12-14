@@ -133,8 +133,12 @@ def is_demo() -> bool:
     return bool(current_company().get("is_demo"))
 
 
+# The demo's guided tour: the current step, or absent once skipped or finished.
+TOUR_STATE_KEY = "demo_tour"
+
+
 def logout() -> None:
-    for key in ("access_token", "role", "company"):
+    for key in ("access_token", "role", "company", TOUR_STATE_KEY):
         st.session_state.pop(key, None)
 
 
@@ -272,6 +276,7 @@ def _start_demo(api_base_url: str) -> None:
             return
     if response.status_code == 201:
         _store_session(response.json())
+        st.session_state[TOUR_STATE_KEY] = 0  # every new demo offers the tour
         st.rerun()
     else:
         st.error(humanize_error(response, "Could not start the demo. Please try again."))
@@ -345,6 +350,11 @@ def render_sidebar_profile(api_base_url: str) -> None:
         st.write(f"**{company.get('name', 'Company')}**")
         if is_demo():
             st.caption("Demo sandbox · deleted 24 h after it was created")
+            if TOUR_STATE_KEY not in st.session_state and st.button(
+                "Show the tour", width="stretch", icon=":material/tour:", key="tour-restart",
+            ):
+                st.session_state[TOUR_STATE_KEY] = 1
+                st.rerun()
             if st.button("Leave demo", width="stretch"):
                 logout()
                 st.rerun()

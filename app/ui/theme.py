@@ -33,6 +33,12 @@ div[data-testid="stMetric"] {
   border-radius: 12px !important; box-shadow: var(--shadow);
 }
 div[data-testid="stMetric"] { padding: 14px 16px; }
+/* The demo tour's card: the accent, faintly, so it reads as a guide. */
+.st-key-tour-card {
+  background: color-mix(in srgb, var(--accent) 7%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent) !important;
+  border-left: 4px solid var(--accent) !important;
+}
 div[data-testid="stMetricLabel"] p { color: var(--subtle); font-weight: 500; }
 .stButton > button, .stDownloadButton > button, .stFormSubmitButton > button {
   border-radius: 8px; font-weight: 600;
