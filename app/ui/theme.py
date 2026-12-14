@@ -33,12 +33,47 @@ div[data-testid="stMetric"] {
   border-radius: 12px !important; box-shadow: var(--shadow);
 }
 div[data-testid="stMetric"] { padding: 14px 16px; }
-/* The demo tour's card: the accent, faintly, so it reads as a guide. */
-.st-key-tour-card {
-  background: color-mix(in srgb, var(--accent) 7%, transparent) !important;
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent) !important;
-  border-left: 4px solid var(--accent) !important;
+/* The demo tour: a panel pinned to the corner, so the instruction stays in view
+   while the visitor scrolls to the control it names. Frosted rather than a solid
+   color, so it reads in light and dark mode alike. */
+.st-key-tour-card, .st-key-tour-mini {
+  position: fixed !important; right: 1.25rem; bottom: 4.25rem; z-index: 999990;
 }
+.st-key-tour-card {
+  width: min(380px, calc(100vw - 2.5rem)) !important;
+  max-height: calc(100vh - 6.5rem); overflow-y: auto;
+  background: color-mix(in srgb, var(--accent) 10%, transparent) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent) !important;
+  border-left: 4px solid var(--accent) !important;
+  box-shadow: 0 10px 30px rgba(0,0,0,.18) !important;
+  padding: 0.9rem 1rem 0.8rem !important;
+}
+.st-key-tour-card .stMarkdown p, .st-key-tour-card li { font-size: 0.92rem; }
+.st-key-tour-mini { width: auto !important; }
+.st-key-tour-mini button { box-shadow: 0 6px 18px rgba(0,0,0,.2); }
+/* Room below the page so nothing has to stay under the panel. */
+.block-container:has(.st-key-tour-card) { padding-bottom: 24rem; }
+@media (max-width: 640px) {
+  .st-key-tour-card { left: 0.75rem; right: 0.75rem; bottom: 0.75rem;
+    width: auto !important; max-height: 40vh; }
+  /* On a phone the panel keeps to the instruction: the list would cover the page. */
+  .st-key-tour-checklist { display: none; }
+  .st-key-tour-mini { right: 0.75rem; bottom: 0.75rem; }
+}
+/* "This one": the label next to the control the current step needs. */
+.tour-marker {
+  display: inline-block; margin: 0.2rem 0 0.35rem; padding: 0.3rem 0.7rem;
+  border-radius: 999px; font-size: 0.85rem; font-weight: 600;
+  color: #fff; background: var(--accent);
+  animation: tour-pulse 1.6s ease-in-out 3;
+}
+@media (prefers-color-scheme: dark) { .tour-marker { color: #0c1117; } }
+@keyframes tour-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 0%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .tour-marker { animation: none; } }
 div[data-testid="stMetricLabel"] p { color: var(--subtle); font-weight: 500; }
 .stButton > button, .stDownloadButton > button, .stFormSubmitButton > button {
   border-radius: 8px; font-weight: 600;

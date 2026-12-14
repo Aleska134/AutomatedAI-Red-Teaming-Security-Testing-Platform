@@ -158,6 +158,20 @@ def test_run_tests_shows_results_when_the_assessment_finishes(monkeypatch):
     assert at.session_state["last_manual_test"]["breached_count"] == 1
 
 
+def test_a_finished_demo_test_moves_the_tour_on(monkeypatch):
+    finished = _assessment("completed", 3)
+    monkeypatch.setattr(
+        "app.ui.run_tests.api_get",
+        lambda base, path, **k: _FakeResponse([finished] if path == "/assessments" else finished),
+    )
+    demo = {"name": "Demo shop 1", "is_demo": True, "status": "active"}
+    at = _render("tests", [RUN], active_assessment="a-1", company=demo, demo_tour=2)
+    assert at.session_state["demo_tour_done"] == {"run"}
+    at = _render("tests", [RUN], active_assessment="a-1", company=demo, demo_tour=5,
+                 assessment_on_hardened=True)
+    assert {"run", "hardened"} <= at.session_state["demo_tour_done"]
+
+
 def test_a_running_assessment_offers_cancel(monkeypatch):
     calls = []
     monkeypatch.setattr("app.ui.run_tests.api_get",

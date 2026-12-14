@@ -135,10 +135,14 @@ def is_demo() -> bool:
 
 # The demo's guided tour: the current step, or absent once skipped or finished.
 TOUR_STATE_KEY = "demo_tour"
+# What the visitor did during the tour, and whether its panel is folded.
+TOUR_DONE_KEY = "demo_tour_done"
+TOUR_MIN_KEY = "demo_tour_min"
 
 
 def logout() -> None:
-    for key in ("access_token", "role", "company", TOUR_STATE_KEY):
+    for key in ("access_token", "role", "company", TOUR_STATE_KEY, TOUR_DONE_KEY,
+                TOUR_MIN_KEY):
         st.session_state.pop(key, None)
 
 
@@ -354,6 +358,7 @@ def render_sidebar_profile(api_base_url: str) -> None:
                 "Show the tour", width="stretch", icon=":material/tour:", key="tour-restart",
             ):
                 st.session_state[TOUR_STATE_KEY] = 1
+                st.session_state.pop(TOUR_DONE_KEY, None)
                 st.rerun()
             if st.button("Leave demo", width="stretch"):
                 logout()

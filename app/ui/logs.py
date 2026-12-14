@@ -17,6 +17,7 @@ from app.services.run_report import RULE_TITLES
 from app.services.safe_data import as_int, as_records
 from app.services.security_scenarios import run_test_name, strategy_explanation
 from app.services.timefmt import format_duration, format_timestamp, run_time
+from app.ui import tour
 from app.ui.common import API_BASE_URL, fetch_target_names, viewer_timezone
 from app.ui.report_download import render_report_download
 
@@ -119,6 +120,7 @@ def render_list(groups: list[dict]) -> None:
                 st.markdown(_summary(group["runs"]))
             if button_col.button("Open", key=f"open-{group['key']}", width="stretch"):
                 st.session_state[OPEN_KEY] = group["key"]
+                tour.mark("open")
                 st.rerun()
 
 

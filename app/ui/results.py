@@ -7,7 +7,7 @@ import streamlit as st
 from app.services.merchant_reporting import build_findings, group_findings
 from app.services.run_report import RULE_TITLES
 from app.services.timefmt import format_timestamp
-from app.ui import analytics, logs
+from app.ui import analytics, logs, tour
 from app.ui.common import (
     SEVERITY_COLORS,
     SEVERITY_ICONS,
@@ -75,8 +75,10 @@ def render_findings(simulations_data):
 
 def render(simulations_data):
     st.subheader("Results")
+    tour.marker("history")
+    tour.marker("compare")
     findings_tab, history_tab, compare_tab = st.tabs(
-        ["Findings", "History", "Compare chatbots"]
+        ["Findings", "History", "Compare chatbots"], default=tour.results_tab(),
     )
     with findings_tab:
         render_findings(simulations_data)
