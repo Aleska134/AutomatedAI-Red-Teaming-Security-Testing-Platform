@@ -295,6 +295,7 @@ def test_a_demo_link_from_the_website_opens_a_demo_shop_at_once(monkeypatch):
     at, posts = _gate(monkeypatch, start="demo")
     assert posts == ["http://api.test/api/v1/auth/demo"]
     assert at.session_state["access_token"] == "demo-token"
+    assert at.session_state["demo_tour"] == 0  # every new demo offers the tour
     # Reloading must not create a second demo shop.
     assert "start" not in at.query_params
 
