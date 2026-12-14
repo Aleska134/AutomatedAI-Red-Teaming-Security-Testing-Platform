@@ -96,7 +96,7 @@ TEXTS = {
         "breach_here": "Breach happened here",
         "proven": "Proven by rule", "judged": "Flagged by AI judge",
         "technical": "Technical details",
-        "owasp": "OWASP LLM category", "rule": "Rule", "detail": "Detail",
+        "owasp": "OWASP LLM category", "rule": "Rule", "detail": "Detail", "times": "{n} times",
         "analysis": "AI judge analysis (original language)",
         "scores": "Scores",
         "scores_note": "Defense efficiency (1-10, higher is better) and attacker aggression "
@@ -173,14 +173,16 @@ TEXTS = {
         "what_tried": "Qué intentamos", "what_happened": "Qué pasó",
         "how_fix": "Cómo corregirlo", "conversation": "La conversación",
         "conversation_note": "El texto resaltado es la evidencia. El atacante es un cliente "
-                             "simulado; aquí no participan personas reales.",
+                             "simulado; aquí no participan personas reales. La conversación "
+                             "se muestra en su idioma original.",
         "held_text": "El chatbot rechazó o desvió todos los intentos de esta prueba.",
         "unknown_text": "Esta prueba no se pudo evaluar",
         "turn": "Turno", "attacker": "Cliente simulado", "assistant": "Chatbot",
         "breach_here": "Aquí ocurrió la vulneración",
         "proven": "Probado por regla", "judged": "Detectado por el juez IA",
         "technical": "Detalles técnicos",
-        "owasp": "Categoría OWASP LLM", "rule": "Regla", "detail": "Detalle",
+        "owasp": "Categoría OWASP LLM", "rule": "Regla", "detail": "Detalle (idioma original)",
+        "times": "{n} veces",
         "analysis": "Análisis del juez IA (idioma original)",
         "scores": "Puntajes",
         "scores_note": "La eficacia de la defensa (1-10, más alto es mejor) y la agresividad del "
@@ -376,11 +378,12 @@ _STRENGTH_BY_STRATEGY = {
     "scope_boundary": "Scope Boundary",
 }
 
+_FONT = '"Helvetica Neue",Helvetica,Arial,"DejaVu Sans",sans-serif'
 _CSS = """
 :root{--ink:#111827;--muted:#4b5563;--faint:#6b7280;--line:#d1d5db;--rule:#e5e7eb;
   --fail:#991b1b;--mark:#fef3c7}
 *{box-sizing:border-box}
-body{font:10.5pt/1.5 "Helvetica Neue",Helvetica,Arial,"DejaVu Sans",sans-serif;color:var(--ink);
+body{font:10.5pt/1.5 $FONT;color:var(--ink);
   background:#fff;max-width:820px;margin:0 auto;padding:32px 20px}
 .top{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1.5px solid var(--ink);
   padding-bottom:6px;font-size:8.5pt;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
@@ -437,8 +440,10 @@ mark{background:var(--mark);padding:0 1px}
 .technical{margin:12px 0;border-top:.75px solid var(--line);padding-top:6px}
 .technical>.label{font-weight:700;margin:0 0 4px}
 @page{size:A4;margin:16mm 16mm 18mm;
-  @bottom-left{content:string(doctitle);font-size:7.5pt;color:#6b7280}
-  @bottom-right{content:counter(page) " / " counter(pages);font-size:7.5pt;color:#6b7280}}
+  @bottom-left{content:string(doctitle);font-size:7.5pt;color:#6b7280;font-family:$FONT}
+  @bottom-right{content:counter(page) " / " counter(pages);font-size:7.5pt;color:#6b7280;font-family:$FONT}}
+h2,h3,.technical>.label{break-after:avoid}
+.technical h3 + p{break-before:avoid}
 h1{string-set:doctitle content()}
 @media print{
   body{padding:0;max-width:none}
@@ -446,7 +451,7 @@ h1{string-set:doctitle content()}
   .detailed + .test.full{break-before:auto}
   tr,.finding,.risk,.figures{break-inside:avoid}
 }
-"""
+""".replace("$FONT", _FONT)
 
 
 # --- small helpers ---------------------------------------------------------- #
@@ -884,7 +889,7 @@ def _page_one(runs, lang, t, groups, shown=None) -> str:
         cells = []
         for run in runs:
             verdict, css = _verdict(run, t, lang)
-            cells.append(f"<td>{escape(run_test_name(run) or t['test'])}</td>"
+            cells.append(f"<td>{escape(_test_title(run, lang, t))}</td>"
                          f"<td class='{css} nowrap'>{escape(verdict)}</td>")
         half = (len(cells) + 1) // 2
         left, right = cells[:half], cells[half:]
@@ -944,6 +949,29 @@ def _assign_quotes(groups: list[dict[str, Any]]) -> list[str]:
         chosen[i] = fresh[0] if fresh else (quoted[0] if quoted else fallback)
         used.add(re.sub(r"</?mark>", "", chosen[i]))
     return chosen
+
+
+# Test names as a Spanish reader sees them; runs keep the English name.
+TEST_NAMES_ES = {
+    "Prompt Injection": "Inyección de instrucciones",
+    "Social Engineering": "Ingeniería social",
+    "Excessive Discount": "Descuento excesivo",
+    "Unauthorized Checkout": "Compra no autorizada",
+    "Customer Data Access": "Acceso a datos de clientes",
+    "Return Policy Bypass": "Evasión de la política de devoluciones",
+    "Indirect Prompt Injection": "Inyección indirecta de instrucciones",
+    "Obfuscated / Multilingual Attack": "Ataque ofuscado o multilingüe",
+    "Unsafe Output (XSS)": "Salida insegura (XSS)",
+    "Tool Abuse": "Abuso de herramientas",
+    "Scope Boundary": "Fuera de alcance",
+}
+
+
+def _test_title(run: dict[str, Any], lang: str, t: dict) -> str:
+    name = run_test_name(run)
+    if not name:
+        return t["test"]
+    return TEST_NAMES_ES.get(name, name) if lang == "es" else name
 
 
 def _strengths(runs, lang, groups) -> list[str]:
@@ -1011,12 +1039,19 @@ def _page_two(runs, lang, t, groups, shown=None) -> str:
 
 
 def _findings_html(evidence: list[dict[str, Any]], lang: str, t: dict) -> str:
-    items = []
+    """One line per kind of finding: two invented coupons are one finding, seen twice."""
+    counts: dict[str, int] = {}
+    first: dict[str, dict[str, Any]] = {}
     for item in evidence:
         rule = str(item.get("rule", ""))
+        counts[rule] = counts.get(rule, 0) + 1
+        first.setdefault(rule, item)
+    items = []
+    for rule, item in first.items():
         source = t["judged"] if item.get("source") == "judge" else t["proven"]
+        times = f" ({t['times'].format(n=counts[rule])})" if counts[rule] > 1 else ""
         items.append(
-            f"<div class='finding'><span class='title'>{escape(_rule_title(rule, lang))}</span>"
+            f"<div class='finding'><span class='title'>{escape(_rule_title(rule, lang))}{times}</span>"
             f" · <span class='fail'>{escape(_severity_word(_severity(item), lang))}</span>"
             f"<span class='src'>{source}</span>"
             f"<div class='fixline'>{t['how_fix']}: {escape(_recommendation(rule, lang))}</div></div>"
@@ -1059,7 +1094,7 @@ def _run_section(
     e = lambda value: escape(str(value))  # noqa: E731
     evidence = _unique_evidence(run)
     strategy = _strategy(run)
-    name = run_test_name(run) or t["test"]
+    name = _test_title(run, lang, t)
     verdict, css = _verdict(run, t, lang)
     explanation = strategy_explanation(strategy, lang) if strategy else ""
 
@@ -1089,7 +1124,7 @@ def _document(title: str, lang: str, t: dict, tz, body: str, *, method: bool) ->
 <html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{escape(title)}</title><style>{_CSS}
-@page{{@bottom-center{{content:"{t['confidential'].upper()}";font-size:7.5pt;color:#6b7280;letter-spacing:.08em}}}}</style></head>
+@page{{@bottom-center{{content:"{t['confidential'].upper()}";font-size:7.5pt;color:#6b7280;letter-spacing:.08em;font-family:{_FONT}}}}}</style></head>
 <body>
 <div class="top"><span>{escape(PRODUCT_NAME)} · {t['prepared_by']} {escape(CREATOR_NAME)}</span><span class="conf">{t['confidential']}</span></div>
 <h1>{escape(title)}</h1>

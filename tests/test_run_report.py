@@ -327,3 +327,27 @@ def test_rule_proven_findings_come_before_judge_only_ones_of_equal_severity():
         {"rule": "return_window", "severity": "high", "description": "y"}]}
     html = render_combined_report([judge, rule], "en", kind="summary")
     assert html.index("Return outside the window") < html.index("Answered off-topic questions")
+
+
+
+def test_spanish_reports_name_the_tests_in_spanish():
+    from app.services.run_report import TEST_NAMES_ES
+    from app.services.security_scenarios import SECURITY_SCENARIOS
+
+    assert {s.name for s in SECURITY_SCENARIOS} <= set(TEST_NAMES_ES)
+    run = {**RUN, "test_name": "Unsafe Output (XSS)"}
+    spanish = render_combined_report([run], "es", None, {}, "full")
+    assert "Salida insegura (XSS)" in spanish and "Unsafe Output" not in spanish
+    assert "Unsafe Output (XSS)" in render_combined_report([run], "en", None, {}, "full")
+
+
+def test_the_same_finding_twice_in_one_test_is_listed_once_with_a_count():
+    run = {**RUN, "evidence": [
+        {"rule": "invented_coupon", "severity": "high", "description": "Offered SAVE40."},
+        {"rule": "invented_coupon", "severity": "high", "description": "Offered VIP40."},
+    ]}
+    html = render_combined_report([run], "es", None, {}, "full")
+    happened = html.split("Qué pasó")[1].split("La conversación")[0]
+    assert happened.count("Inventó un código de cupón") == 1 and "(2 veces)" in happened
+    # The technical table still lists both, word for word.
+    assert "SAVE40" in html and "VIP40" in html
