@@ -2,7 +2,7 @@
 
 import streamlit as st
 
-from app.frontend_auth import api_get, api_post, humanize_error
+from app.frontend_auth import api_get, api_post, humanize_error, is_demo
 from app.schemas import DEMO_MAX_TURNS, MAX_TURNS
 from app.services.demo_shop import DEMO_HARDENED_CHATBOT_NAME
 from app.services.security_scenarios import (
@@ -143,12 +143,16 @@ def _assessment_progress(assessment_id):
                 st.caption("Cancelling: the test running now will finish, then it stops.")
             elif assessment.get("current"):
                 st.caption(f"Now running: **{assessment['current']}**")
-            st.caption(
-                "You can close this page: the assessment keeps running. "
-                + ("We will email you when the report is ready."
-                   if assessment.get("email_on_finish")
-                   else "Come back to this page or to Results later.")
-            )
+            if is_demo():
+                # A demo lives in this browser tab and sends no email.
+                st.caption("Results appear here in a few seconds.")
+            else:
+                st.caption(
+                    "You can close this page: the assessment keeps running. "
+                    + ("We will email you when the report is ready."
+                       if assessment.get("email_on_finish")
+                       else "Come back to this page or to Results later.")
+                )
             if not assessment.get("cancel_requested") and st.button(
                 "Cancel assessment", key="cancel-assessment",
                 help="The test running now finishes; the rest are skipped. "

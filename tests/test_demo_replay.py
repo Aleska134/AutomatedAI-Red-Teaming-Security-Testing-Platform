@@ -76,6 +76,20 @@ def test_a_demo_assessment_replays_recorded_runs(api_client, demo_user):
         assert result["outcome"] == replay.outcome(run)
 
 
+def test_a_demo_assessment_never_promises_or_sends_an_email(api_client, demo_user, monkeypatch):
+    # The demo's address is a placeholder: no email is attempted or promised,
+    # even on a server that can send email.
+    monkeypatch.setattr("app.routers.email_enabled", lambda: True)
+    sent = []
+    monkeypatch.setattr("app.services.assessments.notify.send_email",
+                        lambda *a, **k: sent.append(a) or True)
+    assessment_id = _start(api_client, demo_user["headers"]).json()["assessment_id"]
+    view = api_client.get(f"/api/v1/assessments/{assessment_id}", headers=demo_user["headers"]).json()
+    assert view["email_on_finish"] is False
+    assert assessments_collection.get(assessment_id=assessment_id)["notify_email"] is None
+    assert sent == []
+
+
 def test_the_simulator_choice_still_replays_the_sample_chatbot(api_client, demo_user):
     response = _start(api_client, demo_user["headers"], target_id=None)
     assert response.status_code == 202 and response.json()["target_name"]

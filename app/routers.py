@@ -237,7 +237,9 @@ def start_assessment(
             scenarios=[{"name": s.name, "strategy": s.strategy} for s in scenarios],
             turns=payload.turns,
             target=target,
-            notify_email=principal["user"]["email"],
+            # A demo's address is a placeholder nobody reads: never promise or
+            # attempt an email for it.
+            notify_email=None if principal["company"].get("is_demo") else principal["user"]["email"],
         )
     except AssessmentBusyError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
