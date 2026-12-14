@@ -137,6 +137,16 @@ def test_run_tests_shows_live_progress_of_a_background_assessment(monkeypatch):
     assert "You can close this page" in text and "email you" in text
 
 
+def test_a_demo_in_progress_does_not_mention_email_or_closing_the_page(monkeypatch):
+    monkeypatch.setattr("app.ui.run_tests.api_get",
+                        lambda *a, **k: _FakeResponse(_assessment("running", 1)))
+    at = _render("tests", [RUN], active_assessment="a-1",
+                 company={"name": "Demo shop 1", "is_demo": True, "status": "active"})
+    text = " ".join(m.value for m in at.markdown) + " ".join(c.value for c in at.caption)
+    assert "1 of 3 tests done" in text and "in a few seconds" in text
+    assert "email" not in text and "close this page" not in text
+
+
 def test_run_tests_shows_results_when_the_assessment_finishes(monkeypatch):
     finished = _assessment("completed", 3)
     monkeypatch.setattr(
