@@ -5,6 +5,7 @@ from datetime import date
 
 import streamlit as st
 
+from app.services.compare_report import render_comparison_report
 from app.services.report_pdf import html_to_pdf, pdf_available, report_filename
 from app.services.run_report import render_combined_report
 from app.services.timefmt import run_time
@@ -98,3 +99,49 @@ def render_report_download(runs: list[dict], key: str, *, single: bool = False) 
             )
     if builds["summary"][1] is None:
         st.caption("PDF is not available on this server; open the HTML and print it to PDF.")
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _build_comparison(runs_json: str, target_a, target_b, lang: str, names_json: str,
+                      tz: str | None, prepared_for: str | None):
+    html = render_comparison_report(json.loads(runs_json), target_a, target_b, lang, tz,
+                                    json.loads(names_json), prepared_for)
+    if not pdf_available():
+        return html, None, None
+    pdf, pages = html_to_pdf(html)
+    return html, pdf, pages
+
+
+def render_comparison_download(runs: list[dict], target_a, target_b, key: str) -> None:
+    """The comparison as a document: both chatbots, the table and every conversation."""
+    names = fetch_target_names()
+    pair = [r for r in runs if r.get("target_id") in (target_a, target_b)]
+    if not pair:
+        return
+    company = st.session_state.get("company") or {}
+    prepared_for = company.get("name") if isinstance(company, dict) else None
+    with st.container(border=True):
+        st.markdown("**Comparison report**")
+        st.caption("Both chatbots, the result test by test, and both conversations for "
+                   "every shared test: the before and after to hand to a team.")
+        row = st.container(horizontal=True, vertical_alignment="bottom")
+        lang = row.selectbox("Language", ["en", "es"], key=f"{key}-lang", width=160,
+                             format_func={"en": "English", "es": "Español"}.get)
+        with st.spinner("Preparing the comparison..."):
+            html, pdf, pages = _build_comparison(
+                json.dumps(pair, sort_keys=True, default=str), target_a, target_b, lang,
+                json.dumps(names, sort_keys=True), viewer_timezone(), prepared_for)
+        label = " vs ".join(names.get(t, "") or "" for t in (target_a, target_b)).strip()
+        day = _report_day(pair)
+        if pdf is not None:
+            row.download_button(
+                f"Download PDF · {pages} page{'s' if pages != 1 else ''}", data=pdf,
+                file_name=report_filename("comparison", label, day, lang, "pdf"),
+                mime="application/pdf", type="primary", key=f"{key}-pdf", on_click="ignore",
+            )
+        row.download_button(
+            "Download HTML", data=html,
+            file_name=report_filename("comparison", label, day, lang, "html"),
+            mime="text/html", key=f"{key}-html", on_click="ignore",
+            type="tertiary" if pdf is not None else "primary",
+        )

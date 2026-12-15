@@ -22,6 +22,7 @@ from app.services.target_analytics import (
 from app.services.timefmt import format_timestamp
 from app.ui import logs
 from app.ui.common import fetch_targets, style_chart, viewer_timezone
+from app.ui.report_download import render_comparison_download
 
 
 def render_scope_analytics(scope_runs):
@@ -197,6 +198,8 @@ def render_target_comparison(runs, target_a, target_b, names_by_id):
             f"The headline compares only the {result['shared_tests']} test(s) both "
             "chatbots were given, so neither is judged on easier or harder tests."
         )
+    if result["shared_tests"]:
+        render_comparison_download(runs, target_a, target_b, key="compare-report")
     st.markdown("#### Test by test")
     st.caption(
         "Open a test to read what each chatbot answered to the same attack: the "
