@@ -166,3 +166,8 @@ def test_leaving_the_demo_ends_the_tour():
     st.session_state[TOUR_DONE_KEY] = {"run"}
     logout()
     assert TOUR_STATE_KEY not in st.session_state and TOUR_DONE_KEY not in st.session_state
+
+
+def test_going_straight_to_run_tests_skips_to_the_run_step():
+    at = _tour(1, here="tests")
+    assert at.session_state[TOUR_STATE_KEY] == 2
