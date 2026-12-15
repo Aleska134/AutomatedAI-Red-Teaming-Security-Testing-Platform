@@ -37,15 +37,17 @@ _NAMES = {
     ("full", "en"): "Security report (full)",
     ("summary", "es"): "Resumen de seguridad",
     ("full", "es"): "Reporte de seguridad (completo)",
-    ("comparison", "en"): "Chatbot comparison",
-    ("comparison", "es"): "Comparación de chatbots",
+    ("comparison", "en"): "Chatbot comparison (full)",
+    ("comparison", "es"): "Comparación de chatbots (completa)",
+    ("comparison_summary", "en"): "Chatbot comparison summary",
+    ("comparison_summary", "es"): "Resumen de comparación de chatbots",
 }
 
 
 def report_filename(kind: str, chatbot: str | None, day: date, lang: str, ext: str) -> str:
     """'Security summary - Support bot - 2026-11-28.pdf': safe on every OS."""
     base = _NAMES.get((kind, lang), _NAMES[("full", "en")])
-    limit = 120 if kind == "comparison" else 60  # two names: "A vs B"
+    limit = 120 if kind.startswith("comparison") else 60  # two names: "A vs B"
     name = _UNSAFE.sub(" ", chatbot or "").strip()[:limit].strip()
     parts = [base] + ([name] if name else []) + [day.isoformat()]
     return " - ".join(parts) + f".{ext}"

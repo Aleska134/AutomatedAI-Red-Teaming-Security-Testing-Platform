@@ -32,7 +32,7 @@ RUNS = [
 
 def test_the_headline_counts_only_shared_tests_and_says_what_changed():
     html = render_comparison_report(RUNS, "t-a", "t-b", "en", target_names=NAMES)
-    assert "Chatbot comparison" in html
+    assert "Chatbot comparison: full report" in html
     assert "2 attack techniques given to both chatbots" in html
     assert "1 / 2" in html and "0 / 2" in html
     assert "Strong bot blocked 1 attack(s) that got through Weak bot." in html
@@ -51,7 +51,7 @@ def test_every_shared_test_shows_both_conversations_with_the_evidence_masked():
 
 def test_spanish_and_no_shared_tests():
     html = render_comparison_report(RUNS, "t-a", "t-b", "es", target_names=NAMES)
-    assert "Comparación de chatbots" in html and "Acceso a datos de clientes" in html
+    assert "Comparación de chatbots: reporte completo" in html and "Acceso a datos de clientes" in html
     assert "Strong bot bloqueó 1 ataque(s)" in html
     alone = render_comparison_report(RUNS[4:], "t-a", "t-b", "en", target_names=NAMES)
     assert "no tests in common yet" in alone and "The evidence" not in alone
@@ -60,5 +60,23 @@ def test_spanish_and_no_shared_tests():
 def test_the_file_name_keeps_both_chatbot_names():
     name = report_filename("comparison", "Sample chatbot (intentionally vulnerable) vs "
                            "Sample chatbot (hardened)", date(2026, 12, 15), "en", "pdf")
-    assert name == ("Chatbot comparison - Sample chatbot (intentionally vulnerable) vs "
+    assert name == ("Chatbot comparison (full) - Sample chatbot (intentionally vulnerable) vs "
                     "Sample chatbot (hardened) - 2026-12-15.pdf")
+
+
+def test_the_summary_keeps_the_result_and_the_failing_chatbots_own_words():
+    html = render_comparison_report(RUNS, "t-a", "t-b", "en", target_names=NAMES,
+                                    kind="summary")
+    assert "Chatbot comparison: executive summary" in html
+    assert "1 / 2" in html and "Strong bot blocked 1 attack(s)" in html
+    changed = html.split("What changed, in the chatbot", 1)[1]
+    assert "<mark>j***@shop.test</mark>" in changed  # the leak, masked and marked
+    assert "Customer Data Access" in changed and "Prompt Injection" not in changed
+    assert "The evidence" not in html and "I can&#x27;t share that." not in html
+    assert "The full report has both conversations" in html
+
+
+def test_the_summary_file_name():
+    name = report_filename("comparison_summary", "Weak bot vs Strong bot",
+                           date(2026, 12, 15), "es", "pdf")
+    assert name == "Resumen de comparación de chatbots - Weak bot vs Strong bot - 2026-12-15.pdf"

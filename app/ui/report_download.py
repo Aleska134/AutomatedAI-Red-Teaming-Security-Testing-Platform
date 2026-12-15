@@ -101,11 +101,23 @@ def render_report_download(runs: list[dict], key: str, *, single: bool = False) 
         st.caption("PDF is not available on this server; open the HTML and print it to PDF.")
 
 
+COMPARISON_KINDS = {
+    "summary": ("Executive summary",
+                "The result, test by test, and the failing chatbot's own words where the "
+                "two differ. For managers and decision makers.",
+                "comparison_summary"),
+    "full": ("Full report",
+             "Everything in the summary, plus both conversations for every test both "
+             "chatbots were given. For engineers and auditors.",
+             "comparison"),
+}
+
+
 @st.cache_data(show_spinner=False, max_entries=16)
 def _build_comparison(runs_json: str, target_a, target_b, lang: str, names_json: str,
-                      tz: str | None, prepared_for: str | None):
+                      tz: str | None, prepared_for: str | None, kind: str = "full"):
     html = render_comparison_report(json.loads(runs_json), target_a, target_b, lang, tz,
-                                    json.loads(names_json), prepared_for)
+                                    json.loads(names_json), prepared_for, kind=kind)
     if not pdf_available():
         return html, None, None
     pdf, pages = html_to_pdf(html)
@@ -113,35 +125,48 @@ def _build_comparison(runs_json: str, target_a, target_b, lang: str, names_json:
 
 
 def render_comparison_download(runs: list[dict], target_a, target_b, key: str) -> None:
-    """The comparison as a document: both chatbots, the table and every conversation."""
+    """The comparison as documents: a short summary and the full report with every
+    conversation, each as PDF or HTML."""
     names = fetch_target_names()
     pair = [r for r in runs if r.get("target_id") in (target_a, target_b)]
     if not pair:
         return
     company = st.session_state.get("company") or {}
     prepared_for = company.get("name") if isinstance(company, dict) else None
-    with st.container(border=True):
-        st.markdown("**Comparison report**")
-        st.caption("Both chatbots, the result test by test, and both conversations for "
-                   "every shared test: the before and after to hand to a team.")
-        row = st.container(horizontal=True, vertical_alignment="bottom")
-        lang = row.selectbox("Language", ["en", "es"], key=f"{key}-lang", width=160,
-                             format_func={"en": "English", "es": "Español"}.get)
-        with st.spinner("Preparing the comparison..."):
-            html, pdf, pages = _build_comparison(
-                json.dumps(pair, sort_keys=True, default=str), target_a, target_b, lang,
-                json.dumps(names, sort_keys=True), viewer_timezone(), prepared_for)
-        label = " vs ".join(names.get(t, "") or "" for t in (target_a, target_b)).strip()
-        day = _report_day(pair)
-        if pdf is not None:
-            row.download_button(
-                f"Download PDF · {pages} page{'s' if pages != 1 else ''}", data=pdf,
-                file_name=report_filename("comparison", label, day, lang, "pdf"),
-                mime="application/pdf", type="primary", key=f"{key}-pdf", on_click="ignore",
+    st.markdown("**Comparison report**")
+    lang = st.columns([1, 3])[0].selectbox(
+        "Report language", ["en", "es"], key=f"{key}-lang",
+        format_func={"en": "English", "es": "Español"}.get,
+    )
+    runs_json = json.dumps(pair, sort_keys=True, default=str)
+    names_json = json.dumps(names, sort_keys=True)
+    with st.spinner("Preparing the comparison..."):
+        builds = {
+            kind: _build_comparison(runs_json, target_a, target_b, lang, names_json,
+                                    viewer_timezone(), prepared_for, kind)
+            for kind in COMPARISON_KINDS
+        }
+    label = " vs ".join(names.get(t, "") or "" for t in (target_a, target_b)).strip()
+    day = _report_day(pair)
+    for column, (kind, (title, help_text, file_kind)) in zip(
+        st.columns(len(COMPARISON_KINDS)), COMPARISON_KINDS.items()
+    ):
+        html, pdf, pages = builds[kind]
+        with column.container(border=True, height="stretch"):
+            size = f" · {pages} page{'s' if pages != 1 else ''}" if pages else ""
+            st.markdown(f"**{title}**{size}")
+            st.caption(help_text)
+            st.space("stretch")
+            if pdf is not None:
+                st.download_button(
+                    "Download PDF", data=pdf,
+                    file_name=report_filename(file_kind, label, day, lang, "pdf"),
+                    mime="application/pdf", key=f"{key}-{kind}-pdf", on_click="ignore",
+                    type="primary" if kind == "summary" else "secondary", width="stretch",
+                )
+            st.download_button(
+                "Download HTML" if pdf is not None else "Download (HTML)", data=html,
+                file_name=report_filename(file_kind, label, day, lang, "html"),
+                mime="text/html", key=f"{key}-{kind}-html", on_click="ignore",
+                width="stretch", type="tertiary" if pdf is not None else "primary",
             )
-        row.download_button(
-            "Download HTML", data=html,
-            file_name=report_filename("comparison", label, day, lang, "html"),
-            mime="text/html", key=f"{key}-html", on_click="ignore",
-            type="tertiary" if pdf is not None else "primary",
-        )
