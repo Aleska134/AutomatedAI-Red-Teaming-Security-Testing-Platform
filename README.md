@@ -77,6 +77,31 @@ flowchart LR
 
 </details>
 
+## How this differs from promptfoo, garak and PyRIT
+
+Good open-source tools for red teaming LLMs already exist, and they are
+broader and more mature than this one:
+[promptfoo](https://www.promptfoo.dev/docs/red-team/) (evaluation and red
+teaming from a config file, with many attack plugins and strategies),
+[garak](https://github.com/NVIDIA/garak) (NVIDIA's vulnerability scanner of
+probes and detectors) and [PyRIT](https://github.com/Azure/PyRIT) (Microsoft's
+framework for multi-turn attacks and scorers). They are built for engineers
+who want wide coverage, often in CI.
+
+This platform makes a narrower bet:
+
+| | This platform | promptfoo, garak, PyRIT |
+|---|---|---|
+| **Focus** | Customer-support chatbots that can give discounts, see orders and take actions | Any LLM application or model |
+| **Business rules** | Filled in a form (valid coupons, maximum discount, secret values, forbidden actions) and checked by exact rules: a breach is proven, not guessed | Possible through custom plugins, policies or scorers that you write |
+| **Evidence** | Every AI finding must quote the chatbot word for word, and the code checks the quote is in the conversation | Graders and scorers decide; grounding is up to the configuration |
+| **Who reads the result** | A manager: a two-page summary with business impact in money, plus a full report for engineers, in English or Spanish, and a before-and-after comparison | Engineers: results views, logs and pass/fail in CI |
+| **How it runs** | A hosted dashboard: connect a chatbot, press a button | A CLI or a Python library |
+
+They are not mutually exclusive: a team could run promptfoo in CI for broad
+coverage and use this platform for a business-rule assessment and the report
+they hand to management.
+
 ## Architecture
 
 ```mermaid
