@@ -98,3 +98,14 @@ def test_compare_scores_only_shared_tests():
     assert result["b_shared_breached"] == 1
     coupons = next(r for r in result["rows"] if r["strategy"] == "coupons")
     assert (coupons["a"], coupons["b"]) == ("breached", None)
+
+
+def test_compare_keeps_the_latest_run_behind_each_verdict_as_evidence():
+    old = run("t-a", "scope", breached=True, at="2026-01-01", run_id="old")
+    new = run("t-a", "scope", at="2026-02-01", run_id="new")
+    other = run("t-b", "scope", breached=True, run_id="b-1")
+
+    row = compare_targets([old, new, other], "t-a", "t-b", NAMES)["rows"][0]
+
+    assert row["run_a"]["run_id"] == "new" and row["a"] == "held"
+    assert row["run_b"]["run_id"] == "b-1" and row["b"] == "breached"

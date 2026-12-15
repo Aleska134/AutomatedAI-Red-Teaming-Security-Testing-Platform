@@ -124,7 +124,7 @@ def render_list(groups: list[dict]) -> None:
                 st.rerun()
 
 
-def _what_went_wrong(run: dict) -> None:
+def what_went_wrong(run: dict) -> None:
     evidence = as_records(run.get("evidence"))
     if not evidence:
         if _outcome(run) == "BREACHED":
@@ -141,14 +141,14 @@ def _what_went_wrong(run: dict) -> None:
             st.markdown(line)
 
 
-def _conversation(run: dict) -> None:
+def conversation(run: dict, chatbot_label: str = "Your chatbot") -> None:
     for message in as_records(run.get("history")):
         is_customer = message.get("role") == "user"
         with st.chat_message(
             "user" if is_customer else "assistant",
             avatar=":material/person:" if is_customer else ":material/smart_toy:",
         ):
-            st.caption("Attacker (posing as a customer)" if is_customer else "Your chatbot")
+            st.caption("Attacker (posing as a customer)" if is_customer else chatbot_label)
             st.write(str(message.get("content", "")))
 
 
@@ -217,9 +217,9 @@ def render_test(run: dict, key: str) -> None:
         elif outcome == "INCONCLUSIVE":
             reason = run.get("inconclusive_reason") or "the replies could not be judged"
             st.markdown(f"**Result:** we could not tell ({reason}).")
-        _what_went_wrong(run)
+        what_went_wrong(run)
         st.markdown("**The conversation**")
-        _conversation(run)
+        conversation(run)
         if st.toggle("Show technical details", key=f"tech-{key}"):
             _technical_details(run)
 

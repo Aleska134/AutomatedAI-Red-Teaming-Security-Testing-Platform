@@ -76,10 +76,13 @@ def render_report_download(runs: list[dict], key: str, *, single: bool = False) 
     columns = st.columns(len(KIND_LABELS))
     for column, kind in zip(columns, KIND_LABELS):
         html, pdf, pages = builds[kind]
-        with column.container(border=True):
+        # Same height for both cards, with the buttons at the bottom of each, so
+        # they line up whatever the length of the description.
+        with column.container(border=True, height="stretch"):
             size = f" · {pages} page{'s' if pages != 1 else ''}" if pages else ""
             st.markdown(f"**{KIND_LABELS[kind]}**{size}")
             st.caption(KIND_HELP[kind])
+            st.space("stretch")
             if pdf is not None:
                 st.download_button(
                     "Download PDF", data=pdf,

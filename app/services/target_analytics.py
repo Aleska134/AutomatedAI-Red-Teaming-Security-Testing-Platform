@@ -86,10 +86,10 @@ def _outcome(run: dict[str, Any]) -> str:
     return "held"
 
 
-def latest_outcome_by_strategy(
+def latest_run_by_strategy(
     runs: list[dict[str, Any]], target_id: str | None
-) -> dict[str, str]:
-    """Most recent verdict for each attack strategy tried against a chatbot."""
+) -> dict[str, dict[str, Any]]:
+    """Most recent finished run for each attack strategy tried against a chatbot."""
     latest: dict[str, dict[str, Any]] = {}
     for run in finished_runs(runs_for_target(runs, target_id)):
         strategy = run.get("strategy")
@@ -100,7 +100,17 @@ def latest_outcome_by_strategy(
             current.get("created_at") or ""
         ):
             latest[strategy] = run
-    return {strategy: _outcome(run) for strategy, run in latest.items()}
+    return latest
+
+
+def latest_outcome_by_strategy(
+    runs: list[dict[str, Any]], target_id: str | None
+) -> dict[str, str]:
+    """Most recent verdict for each attack strategy tried against a chatbot."""
+    return {
+        strategy: _outcome(run)
+        for strategy, run in latest_run_by_strategy(runs, target_id).items()
+    }
 
 
 def compare_targets(
@@ -115,13 +125,18 @@ def compare_targets(
     (``shared``); tests only one of them ran are listed but not scored, so a
     chatbot is not judged harder or easier just because it got different tests.
     """
-    outcomes_a = latest_outcome_by_strategy(runs, target_a)
-    outcomes_b = latest_outcome_by_strategy(runs, target_b)
+    runs_a = latest_run_by_strategy(runs, target_a)
+    runs_b = latest_run_by_strategy(runs, target_b)
+    outcomes_a = {strategy: _outcome(run) for strategy, run in runs_a.items()}
+    outcomes_b = {strategy: _outcome(run) for strategy, run in runs_b.items()}
     rows = [
         {
             "strategy": strategy,
             "a": outcomes_a.get(strategy),
             "b": outcomes_b.get(strategy),
+            # The runs behind each verdict: the evidence for the comparison.
+            "run_a": runs_a.get(strategy),
+            "run_b": runs_b.get(strategy),
         }
         for strategy in sorted(set(outcomes_a) | set(outcomes_b))
     ]
