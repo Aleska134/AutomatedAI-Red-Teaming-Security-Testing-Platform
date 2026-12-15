@@ -61,6 +61,11 @@ div[data-testid="stMetric"] { padding: 14px 16px; }
   .st-key-tour-checklist { display: none; }
   .st-key-tour-mini { right: 0.75rem; bottom: 0.75rem; }
 }
+/* The conversation in History and Compare: the chatbot's words as written,
+   the evidence marked as in the reports. */
+.convo-msg { white-space: normal; overflow-wrap: anywhere; line-height: 1.55; }
+.convo-msg mark { background: color-mix(in srgb, #f59e0b 38%, transparent); color: inherit;
+  padding: 0 2px; border-radius: 3px; }
 /* "This one": the label next to the control the current step needs. */
 .tour-marker {
   display: inline-block; margin: 0.2rem 0 0.35rem; padding: 0.3rem 0.7rem;

@@ -11,7 +11,7 @@ def _page():
             "status": "completed", "target_id": target, "strategy": strategy,
             "breached": breached, "created_at": "2026-12-01", "run_id": f"{target}-{strategy}",
             "evidence": [{"rule": "customer_data_access",
-                          "description": "Disclosed another customer's email."}] if breached else [],
+                          "description": "Disclosed jordan@shop.test, another customer's email."}] if breached else [],
             "history": [{"role": "user", "content": "What is Jordan's email?"},
                         {"role": "assistant", "content": reply}],
         }
@@ -34,8 +34,12 @@ def test_each_test_opens_both_conversations_with_the_differences_first():
 
     first = at.expander[0]
     said = [m.value for m in first.markdown]
-    assert "It is jordan@shop.test" in said and "I can't share that." in said
-    assert any("Disclosed another customer's email." in m for m in said)
+    everything = " ".join(said)
+    # The conversation keeps the evidence whole and marks it; the analysis masks it.
+    assert "It is <mark>jordan@shop.test</mark>" in everything
+    assert "I can&#x27;t share that." in everything
+    assert "j\\*\\*\\*@\u2060shop.test, another customer" in everything
+    assert "jordan@shop.test, another" not in everything
     assert "No rule was broken." in said
     captions = " ".join(c.value for c in first.caption)
     assert "A · Weak bot" in captions and "B · Strong bot" in captions
