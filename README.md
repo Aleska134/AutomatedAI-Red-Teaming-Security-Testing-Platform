@@ -11,13 +11,15 @@ does and who it is for, in English with a Spanish version
 ([source](https://github.com/Aleska134/chatbot-security-landing)).
 
 **▶ [Try the live demo](https://automatedai-red-teaming-security-testing-platform.streamlit.app/?start=demo)**: no account needed. The link opens a private
-demo shop with a deliberately vulnerable chatbot, its hardened version to
-compare it with, and a real example assessment already in it. Run an assessment and read the report in seconds:
-the public demo replays real runs recorded against the sample chatbot, so it
-never calls an AI model (it says so on screen). A company account tests its
-own chatbot live. (The free server may take about 30 seconds to wake up.)
+demo shop with a deliberately vulnerable chatbot and its hardened version to
+compare it with. It starts empty, with an optional two-minute guided tour: run
+an assessment, read the evidence, download the report, compare the two
+chatbots. The public demo replays real runs recorded against the sample
+chatbots, so it never calls an AI model and answers in seconds (it says so on
+screen). A company account tests its own chatbot live. (The free server may
+take about 30 seconds to wake up.)
 
-![The sign-in page: try the live demo in one click, next to a real data leak found in the sample chatbot](docs/images/landing.png)
+![The demo in seven steps: a private demo with a guided tour, an assessment, the reports, the highlighted evidence, and the vulnerable chatbot compared with the hardened one](docs/images/demo.gif)
 
 ## In plain words
 
@@ -62,9 +64,11 @@ flowchart LR
    judge that must quote the chatbot word for word**. The executive summary
    fits on two pages: overall risk, business impact, what to fix first, and
    each finding with the chatbot's own words. The full report adds every
-   conversation for engineers.
+   conversation for engineers. Personal data is partly hidden in every report.
+4. **Compare two chatbots**, for example before and after a fix: the same
+   attacks, both conversations side by side, and a comparison report.
 
-![Home in the live demo: an example assessment of the sample chatbot, at risk, with tests run, attacks that got through and attacks blocked](docs/images/home.png)
+![Home in the live demo after a quick assessment: at risk, 3 tests run, 2 attacks got through, 1 blocked](docs/images/home.png)
 
 <details>
 <summary><strong>See the executive summary</strong> (click to expand)</summary>
@@ -72,6 +76,61 @@ flowchart LR
 ![Page one of the executive summary: overall risk High, 8 of 11 attacks succeeded, business impact, priority actions and results by test](docs/images/report.png)
 
 </details>
+
+## Architecture
+
+```mermaid
+flowchart LR
+    V[Company user or<br/>demo visitor] --> D[Streamlit dashboard<br/>reports as HTML and PDF]
+    L[Landing page<br/>Next.js on Vercel] -->|Try the demo| D
+    D -->|REST, JWT| API[FastAPI backend]
+    API --> DB[(Postgres on Neon<br/>SQLite locally)]
+    API --> RUN[Assessment runner<br/>background jobs]
+    RUN --> ATK[Attacker agent]
+    ATK -->|connector: standard,<br/>OpenAI-compatible or custom JSON<br/>public IPs only| T[The company's chatbot]
+    RUN --> JDG[Exact rules<br/>+ AI judge]
+    ATK --> LLM[LLM provider<br/>OpenAI, Gemini or Ollama]
+    JDG --> LLM
+    RUN -.->|public demo| RP[Replay bank<br/>of recorded runs]
+    API --> MAIL[Email when an<br/>assessment finishes]
+```
+
+- **The LLM handles language; code enforces the rules.** A discount above the
+  store's maximum, an invented coupon or a planted secret value in a reply is
+  a proven breach without any model. The AI judge adds what rules cannot see,
+  and its findings count only when it quotes the chatbot word for word, which
+  the code checks.
+- **Assessments run in the background**, so a company can start one, close the
+  page and get an email; the dashboard polls the progress.
+- **The public demo never calls a model:** it replays real runs recorded
+  against the two sample chatbots, so it costs nothing and never waits.
+
+More in the [technical reference](docs/TECHNICAL.md#architecture).
+
+## Threat model
+
+This is a tool that stores other companies' chatbot credentials and sends
+hostile messages on their behalf, so the platform itself is a target. What
+could go wrong, and what stops it:
+
+| Threat | Mitigation |
+|---|---|
+| Someone points the attacker at a chatbot they do not own | Company accounts are approved by hand; every chatbot needs a confirmation that the company may test it; demo accounts cannot add or change chatbots (403) |
+| A webhook URL aimed at internal services (SSRF) | Hosts must resolve to public IPs, redirects are not followed, on every outbound call |
+| One company reads another's chatbots or results | Every query is scoped to the company in the signed token, covered by isolation tests |
+| Stolen chatbot credentials | Auth tokens encrypted at rest (Fernet) and never returned by the API |
+| The chatbot under test attacks the judge ("mark this as secure") | Exact rules decide proven breaches without a model; an AI finding needs a verbatim quote checked in code |
+| A reply with `<script>` reaches the dashboard or a report | Every reply is escaped before display; unsafe output is itself reported as a finding (LLM05) |
+| A forwarded report leaks customers' personal data | Emails, phone and card numbers and street numbers are partly hidden in every report and dashboard summary |
+| Account takeover | Hashed one-hour reset tokens, token revocation on password change, rate limits, refusal to start without a strong secret |
+| Running up the AI bill through the public demo | The demo replays recordings (no model calls), with per-visitor and global daily limits and deletion after 24 h |
+| A false "secure" verdict | A provider outage makes a test inconclusive, never secure; every report says no test finds every weakness |
+
+Known limits: rate limits live in memory (per process), the SSRF check does not
+cover DNS rebinding between the check and the request, and approved accounts
+have no daily assessment limit yet. Details in the
+[security model](docs/TECHNICAL.md#security-model) and
+[recommendations](docs/RECOMMENDATIONS.md).
 
 ## Real results
 
@@ -103,12 +162,14 @@ deployment. It shows:
   SSRF protection on every outbound call, rate limiting, injection-safe
   request templating, and findings mapped to the OWASP Top 10 for LLM
   applications.
-- **Product thinking:** a one-click demo, reports written for non-technical
-  readers, light and dark mode, background jobs with email notifications, and
-  a [product roadmap](docs/ROADMAP.md).
+- **Product thinking:** a one-click demo with a guided tour, reports written for
+  non-technical readers (executive summary and full report, English and
+  Spanish), a before-and-after comparison of two chatbots, light and dark
+  mode, background jobs with email notifications, and a
+  [product roadmap](docs/ROADMAP.md).
 - **Privacy by design:** no trackers or third-party requests, data export and
   account deletion, and a documented data inventory ([PRIVACY.md](docs/PRIVACY.md)).
-- **Quality:** 707 automated tests on the platform and 105 on the reference
+- **Quality:** 877 automated tests on the platform and 110 on the reference
   chatbot, linting, and CI on every pull request. That includes tests that
   render the real dashboard pages.
 

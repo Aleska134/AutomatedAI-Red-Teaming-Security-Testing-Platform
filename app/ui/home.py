@@ -121,7 +121,7 @@ def render_demo_start(targets):
         "results appear here, in **Results** and in the report."
     )
     if "tests" in nav.pages and st.button(
-        "Run your first test (10 seconds)", type="primary", icon=":material/play_circle:",
+        "Run your first test (about 20 seconds)", type="primary", icon=":material/play_circle:",
         key="home-first-test",
     ):
         st.switch_page(nav.pages["tests"])

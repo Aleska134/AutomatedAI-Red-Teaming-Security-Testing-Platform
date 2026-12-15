@@ -482,7 +482,7 @@ def test_a_new_demo_starts_empty_with_the_first_test_one_click_away():
     text = " ".join(m.value for m in at.markdown)
     assert "You have not tested it yet" in text
     assert "Current status" not in text  # no figures from the example
-    assert at.button(key="home-first-test").label == "Run your first test (10 seconds)"
+    assert at.button(key="home-first-test").label == "Run your first test (about 20 seconds)"
     assert at.button(key="home-example")
 
 
