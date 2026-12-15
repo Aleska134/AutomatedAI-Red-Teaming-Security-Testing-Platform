@@ -34,6 +34,21 @@ def fetch_all_simulations(_token: str):
         return []
 
 
+EXAMPLE_RUNS_KEY = "example_runs"
+
+
+def split_examples(runs) -> tuple[list, list]:
+    """The account's own runs, and the demo's example assessment kept apart.
+
+    A demo starts empty so the visitor sees their own tests appear; the example
+    is shown only on request and never counts in the figures.
+    """
+    own, examples = [], []
+    for run in runs or []:
+        (examples if isinstance(run, dict) and run.get("example") is True else own).append(run)
+    return own, examples
+
+
 def viewer_timezone():
     """The browser's IANA time zone name, or None when Streamlit cannot tell."""
     try:

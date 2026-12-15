@@ -17,7 +17,12 @@ from app.frontend_auth import (  # noqa: E402 - needs sys.path tweak above
     render_sidebar_profile,
 )
 from app.ui import feedback, guide, home, my_chatbots, nav, results, run_tests, tour  # noqa: E402
-from app.ui.common import API_BASE_URL, fetch_all_simulations  # noqa: E402
+from app.ui.common import (  # noqa: E402
+    API_BASE_URL,
+    EXAMPLE_RUNS_KEY,
+    fetch_all_simulations,
+    split_examples,
+)
 from app.ui.theme import apply_theme, brand_bar  # noqa: E402
 
 # Configure the core Streamlit page parameters
@@ -61,7 +66,12 @@ if current_role() != "admin" and current_company().get("status") != "active":
     )
     st.stop()
 
-simulations_data = fetch_all_simulations(st.session_state.get("access_token", ""))
+# The demo's example assessment stays out of every page's figures; Home shows
+# it on request.
+simulations_data, _examples = split_examples(
+    fetch_all_simulations(st.session_state.get("access_token", ""))
+)
+st.session_state[EXAMPLE_RUNS_KEY] = _examples
 
 
 def _page(module, key):

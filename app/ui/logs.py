@@ -87,7 +87,7 @@ def build_groups(runs: list[dict], assessments: list[dict], names: dict) -> list
     return sorted(groups, key=lambda g: str(g["when"] or ""), reverse=True)
 
 
-def _summary(runs: list[dict]) -> str:
+def summary(runs: list[dict]) -> str:
     total = len(runs)
     breached = sum(_outcome(r) == "BREACHED" for r in runs)
     attacks = "attack" if total == 1 else "attacks"
@@ -117,7 +117,7 @@ def render_list(groups: list[dict]) -> None:
                 example = _badge(group, " · ")
                 st.markdown(f"**{group['title']}**{example}")
                 st.caption(f"{label} · {_when(group['when'])}")
-                st.markdown(_summary(group["runs"]))
+                st.markdown(summary(group["runs"]))
             if button_col.button("Open", key=f"open-{group['key']}", width="stretch"):
                 st.session_state[OPEN_KEY] = group["key"]
                 tour.mark("open")
@@ -224,6 +224,11 @@ def render_test(run: dict, key: str) -> None:
             _technical_details(run)
 
 
+def sort_runs(runs: list[dict]) -> list[dict]:
+    """Attacks that got through first, then in the order they ran."""
+    return sorted(runs, key=lambda r: (_outcome(r) != "BREACHED", as_int(r.get("simulation_number"))))
+
+
 def render_group(group: dict) -> None:
     if st.button("All assessments", icon=":material/arrow_back:", key="history-back"):
         st.session_state.pop(OPEN_KEY, None)
@@ -242,9 +247,9 @@ def render_group(group: dict) -> None:
             "chatbot, with its real conversation, evidence and analysis. The public "
             "demo replays recordings so it never calls an AI model."
         )
-    st.markdown(_summary(group["runs"]))
+    st.markdown(summary(group["runs"]))
 
-    runs = sorted(group["runs"], key=lambda r: (_outcome(r) != "BREACHED", as_int(r.get("simulation_number"))))
+    runs = sort_runs(group["runs"])
     if len({r.get("target_id") for r in runs}) == 1:
         with st.expander("Download the report (PDF)", icon=":material/download:"):
             render_report_download(runs, key=f"report-{group['key']}", single=len(runs) == 1)

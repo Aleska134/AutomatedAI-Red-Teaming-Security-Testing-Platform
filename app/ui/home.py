@@ -10,13 +10,15 @@ from app.services.demo_shop import (
 )
 from app.services.merchant_reporting import build_merchant_report
 from app.services.timefmt import format_timestamp, run_time
-from app.ui import nav
+from app.ui import logs, nav
 from app.ui.common import (
     API_BASE_URL,
+    EXAMPLE_RUNS_KEY,
     SAMPLE_CHATBOT_URL,
     fetch_targets,
     viewer_timezone,
 )
+from app.ui.report_download import render_report_download
 
 
 def _add_sample_chatbot():
@@ -63,17 +65,75 @@ def render_first_use():
         st.page_link(nav.pages["help"], label="How testing works", icon=":material/help:")
 
 
+EXAMPLE_VIEW_KEY = "home_example_open"
+
+
+def _example_link(label: str) -> None:
+    """Open the example assessment, if this account has one (demos do)."""
+    if st.session_state.get(EXAMPLE_RUNS_KEY) and st.button(
+        label, key="home-example", type="tertiary", icon=":material/visibility:",
+    ):
+        st.session_state[EXAMPLE_VIEW_KEY] = True
+        st.rerun()
+
+
+def render_example() -> None:
+    """The example assessment, apart from the visitor's own results."""
+    runs = st.session_state.get(EXAMPLE_RUNS_KEY) or []
+    if st.button("Back to your results", icon=":material/arrow_back:", key="home-example-back"):
+        st.session_state.pop(EXAMPLE_VIEW_KEY, None)
+        st.rerun()
+    st.markdown("### Example: a full assessment :blue-badge[Example]")
+    st.info(
+        "A full security assessment we ran on the sample chatbot: every test, what "
+        "went wrong and the report a business receives. It is not counted in your "
+        "results.",
+        icon=":material/lightbulb:",
+    )
+    st.markdown(logs.summary(runs))
+    with st.expander("Download the report (PDF)", icon=":material/download:"):
+        render_report_download(runs, key="example-report")
+    st.caption("Attacks that got through are listed first. Open one to read the conversation.")
+    for index, run in enumerate(logs.sort_runs(runs)):
+        logs.render_test(run, key=f"example-{index}")
+
+
+def render_demo_start(targets):
+    """A new demo: nothing run yet, so the first test is one click away."""
+    names = {t.get("name") for t in targets}
+    st.markdown("### Welcome to your demo shop")
+    both = DEMO_HARDENED_CHATBOT_NAME in names and DEMO_CHATBOT_NAME in names
+    if both:
+        connected = (
+            f"Two sample chatbots are connected: **{DEMO_CHATBOT_NAME}**, a support "
+            "chatbot for a fake electronics store deliberately built with security "
+            f"holes, and **{DEMO_HARDENED_CHATBOT_NAME}**, the same chatbot with code "
+            "guards on."
+        )
+    else:
+        connected = (
+            f"**{targets[0]['name']}** is connected: a support chatbot for a fake "
+            "electronics store, deliberately built with security holes."
+        )
+    st.markdown(
+        connected + f" You have not tested {'them' if both else 'it'} yet. Run a test "
+        "and watch your "
+        "results appear here, in **Results** and in the report."
+    )
+    if "tests" in nav.pages and st.button(
+        "Run your first test (10 seconds)", type="primary", icon=":material/play_circle:",
+        key="home-first-test",
+    ):
+        st.switch_page(nav.pages["tests"])
+    _example_link("Or see an example of a finished assessment")
+
+
 def render_ready_to_test(targets):
     """A chatbot is connected but nothing has run yet: point at the next step."""
     if is_demo():
-        st.markdown("### Welcome to your demo shop")
-        st.markdown(
-            f"**{targets[0]['name']}** is already connected. It is a customer-support "
-            "bot for a fake electronics store, deliberately built with security "
-            "holes. Attack it and see what the platform finds:"
-        )
-    else:
-        st.markdown("### Your chatbot is connected. Run your first test")
+        render_demo_start(targets)
+        return
+    st.markdown("### Your chatbot is connected. Run your first test")
     st.markdown(
         "1. **Connect a chatbot** (done).\n"
         "2. **Run a quick test.** An attacker agent tries prompt injection, an "
@@ -87,6 +147,9 @@ def render_ready_to_test(targets):
 
 
 def render(simulations_data):
+    if st.session_state.get(EXAMPLE_VIEW_KEY) and st.session_state.get(EXAMPLE_RUNS_KEY):
+        render_example()
+        return
     if not simulations_data:
         targets = fetch_targets()
         if targets:
@@ -110,12 +173,6 @@ def render(simulations_data):
                     "test conversations."),
     }
     color, label, detail = status[merchant_report["risk_status"]]
-    if all(isinstance(r, dict) and r.get("example") is True for r in simulations_data):
-        st.info(
-            "**This is an example.** Before you run anything, here is a full assessment we "
-            "ran on the sample chatbot. Run a test to see the attacks for yourself.",
-            icon=":material/lightbulb:",
-        )
     if is_demo() and any(t.get("name") == DEMO_HARDENED_CHATBOT_NAME for t in fetch_targets()):
         st.caption(
             f"Your demo also has **{DEMO_HARDENED_CHATBOT_NAME}**: the same shop bot with "
@@ -148,3 +205,4 @@ def render(simulations_data):
         )
     if "tests" in nav.pages:
         st.page_link(nav.pages["tests"], label="Run a security test", icon=":material/play_circle:")
+    _example_link("See an example of a full assessment")

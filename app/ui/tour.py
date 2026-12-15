@@ -38,9 +38,9 @@ STEPS = {
         "This panel stays here while you scroll, and each step moves on by itself "
         "when you do it."),
     1: ("Your overview",
-        "**Home** shows the latest assessment at a glance: the overall status and how "
-        "many attacks got through. This one is a sample we ran for you. Next, run a "
-        "test yourself."),
+        "**Home** shows where your chatbot stands: the overall status and how many "
+        "attacks got through. It is empty for now: your results appear here as you "
+        "test. Next, run a test."),
     2: ("Run a test",
         "Keep **Quick test** and **Sample chatbot (intentionally vulnerable)**, then "
         "press **Run security assessment**. Recorded attacks replay in a few seconds."),
@@ -217,6 +217,9 @@ def render(here: str) -> None:
     """The tour panel, if the demo's tour is on."""
     if not _active():
         return
+    if current_step() == 1 and here == "tests":
+        # Went straight to Run tests (Home's "Run your first test"): that is step 2.
+        _set(2)
     step = _advance()
     done = _done()
     if here == "results" and step == 5 and "hardened" in done and "compare-view" not in done:

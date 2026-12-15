@@ -464,3 +464,40 @@ def test_the_whole_app_signed_out_shows_the_sign_in_page(monkeypatch):
     assert not at.exception, [e.value for e in at.exception]
     assert any(b.label == "Try the demo" for b in at.button)
     assert not at.sidebar.button  # no profile or Leave demo controls either
+
+
+DEMO_CO = {"name": "Demo shop 1", "is_demo": True, "status": "active"}
+EXAMPLE = {**RUN, "run_id": "ex-1", "example": True}
+
+
+def test_example_runs_are_kept_apart_from_the_accounts_own():
+    from app.ui.common import split_examples
+
+    own, examples = split_examples([RUN, EXAMPLE, "junk"])
+    assert own == [RUN, "junk"] and examples == [EXAMPLE]
+
+
+def test_a_new_demo_starts_empty_with_the_first_test_one_click_away():
+    at = _render("home", [], company=DEMO_CO, example_runs=[EXAMPLE])
+    text = " ".join(m.value for m in at.markdown)
+    assert "You have not tested it yet" in text
+    assert "Current status" not in text  # no figures from the example
+    assert at.button(key="home-first-test").label == "Run your first test (10 seconds)"
+    assert at.button(key="home-example")
+
+
+def test_the_example_opens_apart_and_says_it_is_not_counted():
+    at = _render("home", [], company=DEMO_CO, example_runs=[EXAMPLE])
+    at.button(key="home-example").click().run()
+    assert not at.exception
+    text = " ".join(m.value for m in at.markdown) + " ".join(i.value for i in at.info)
+    assert "Example: a full assessment" in text and "not counted in your results" in text
+    assert at.expander  # each test, with its conversation
+    at.button(key="home-example-back").click().run()
+    assert "You have not tested it yet" in " ".join(m.value for m in at.markdown)
+
+
+def test_home_figures_count_only_the_visitors_own_tests():
+    at = _render("home", [RUN], company=DEMO_CO, example_runs=[EXAMPLE])
+    assert [m.value for m in at.metric][:1] == ["1"]
+    assert at.button(key="home-example").label == "See an example of a full assessment"

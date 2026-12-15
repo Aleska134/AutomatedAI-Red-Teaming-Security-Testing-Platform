@@ -7,7 +7,7 @@ import streamlit as st
 from app.services.merchant_reporting import build_findings, group_findings
 from app.services.run_report import RULE_TITLES
 from app.services.timefmt import format_timestamp
-from app.ui import analytics, logs, tour
+from app.ui import analytics, logs, nav, tour
 from app.ui.common import (
     SEVERITY_COLORS,
     SEVERITY_ICONS,
@@ -43,7 +43,13 @@ def render_findings(simulations_data):
     findings = group_findings(build_findings(simulations_data))
 
     st.markdown("### Findings requiring attention")
-    if not findings:
+    if not simulations_data:
+        st.info("No tests yet. Run a test and every problem it finds appears here, "
+                "with how to fix it.", icon=":material/info:")
+        if "tests" in nav.pages:
+            st.page_link(nav.pages["tests"], label="Run a security test",
+                         icon=":material/play_circle:")
+    elif not findings:
         st.success("No findings are available for review.")
     else:
         for finding in findings:
