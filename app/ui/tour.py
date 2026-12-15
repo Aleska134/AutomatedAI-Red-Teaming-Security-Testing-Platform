@@ -177,11 +177,6 @@ def _row():
     return st.container(horizontal=True, vertical_alignment="center", gap="small")
 
 
-def _skip_button(row, step: int) -> None:
-    if row.button("Skip the tour", key=f"tour-skip-{step}", type="tertiary"):
-        _go(None, "")
-
-
 def _advance() -> int:
     """Move past every step whose action is already done, with a toast for each."""
     step, done = current_step(), _done()
@@ -192,7 +187,7 @@ def _advance() -> int:
     return step
 
 
-def _checklist(step: int) -> None:
+def _checklist(step: int, key: str) -> None:
     lines = []
     for number, label in CHECKLIST.items():
         if number < step:
@@ -201,20 +196,23 @@ def _checklist(step: int) -> None:
             lines.append(f":primary[:material/radio_button_checked:] **{label}**")
         else:
             lines.append(f":gray[:material/radio_button_unchecked: {label}]")
-    with st.container(key="tour-checklist"):
+    with st.container(key=key):
         st.markdown("  \n".join(lines))
 
 
 def _folded(step: int) -> None:
     with st.container(key="tour-mini"):
         label = "Tour" if step in (0, 6) else f"Tour · step {step} of {TOTAL}"
-        if st.button(label, key="tour-unfold", icon=":material/tour:", type="primary"):
+        if st.button(label, key="m-tour-unfold", icon=":material/tour:", type="primary"):
             st.session_state.pop(MIN_KEY, None)
             st.rerun()
 
 
-def render(here: str) -> None:
-    """The tour panel, if the demo's tour is on."""
+def render(here: str, sidebar=None) -> None:
+    """The tour, if the demo's tour is on: in the sidebar on a computer (it never
+    covers the page there), as a bar at the bottom on a phone, where the sidebar
+    is closed. Both are drawn; the stylesheet shows the one that fits the screen.
+    ``sidebar`` is a container reserved under the menu, above the profile."""
     if not _active():
         return
     if current_step() == 1 and here == "tests":
@@ -231,59 +229,66 @@ def render(here: str) -> None:
     toast = st.session_state.pop(TOAST_KEY, None)
     if toast:
         st.toast(f"Tour: {toast}", icon=":material/check_circle:")
+
+    with (sidebar if sidebar is not None else st.sidebar.container()):
+        _panel(step, here, key="tour-side", prefix="")
     if st.session_state.get(MIN_KEY):
         _folded(step)
-        return
+    else:
+        _panel(step, here, key="tour-card", prefix="m-")
 
+
+def _panel(step: int, here: str, key: str, prefix: str) -> None:
+    """One copy of the tour panel. The phone's copy (``prefix`` "m-") can fold."""
     title, text = STEPS[step]
     if step == 5 and "hardened" in _done():
         text = STEP_5_DONE
-    with st.container(border=True, key="tour-card"):
+    with st.container(border=True, key=key):
         head = st.container(horizontal=True, vertical_alignment="center")
         head.caption("Tour" if step in (0, 6) else f"Tour · step {step} of {TOTAL}")
-        if head.button("", key="tour-fold", icon=":material/close_fullscreen:",
-                       type="tertiary", help="Make the tour small"):
+        if prefix and head.button("", key=f"{prefix}tour-fold",
+                                  icon=":material/close_fullscreen:", type="tertiary",
+                                  help="Make the tour small"):
             st.session_state[MIN_KEY] = True
             st.rerun()
         st.markdown(f"**{title}**")
         st.markdown(text)
         if 1 <= step <= TOTAL:
-            _checklist(step)
+            _checklist(step, key=f"{prefix}tour-checklist")
 
         row = _row()
         page = _page_of(step)
         if page and page != here:
             name = PAGE_TITLES.get(page, page)
-            if row.button(f"Go to {name}", key=f"tour-goto-{step}", type="primary",
+            if row.button(f"Go to {name}", key=f"{prefix}tour-goto-{step}", type="primary",
                           icon=":material/arrow_forward:"):
                 _go(step, here)
         elif step == 0:
-            if row.button("Start the tour", key="tour-start", type="primary"):
+            if row.button("Start the tour", key=f"{prefix}tour-start", type="primary"):
                 _go(1, here)
         elif step == 6:
-            if row.button("Create a company account", key="tour-signup", type="primary"):
+            if row.button("Create a company account", key=f"{prefix}tour-signup",
+                          type="primary"):
                 logout()
                 st.query_params["start"] = "signup"
                 st.rerun()
-            if row.button("Keep exploring", key="tour-explore"):
+            if row.button("Keep exploring", key=f"{prefix}tour-explore"):
                 _go(None, here)
             return
         elif step == 1:
-            if row.button("Next", key="tour-next-1", type="primary",
+            if row.button("Next", key=f"{prefix}tour-next-1", type="primary",
                           icon=":material/arrow_forward:"):
                 _go(2, here)
         elif step == 5 and "hardened" in _done():
-            if row.button("Finish the tour", key="tour-finish", type="primary"):
+            if row.button("Finish the tour", key=f"{prefix}tour-finish", type="primary"):
                 _go(6, here)
 
         if step in ACTIONS or (step == 5 and "hardened" not in _done()):
-            if row.button("Skip step", key=f"tour-next-{step}", type="tertiary"):
-                if step == 5:
-                    _go(6, here)
-                else:
-                    _go(step + 1, here)
-        if step > 1 and row.button("Back", key=f"tour-back-{step}", type="tertiary"):
+            if row.button("Skip step", key=f"{prefix}tour-next-{step}", type="tertiary"):
+                _go(6 if step == 5 else step + 1, here)
+        if step > 1 and row.button("Back", key=f"{prefix}tour-back-{step}", type="tertiary"):
             # Going back to an action step means doing it again.
             st.session_state[DONE_KEY] = _done() - {ACTIONS.get(step - 1, ("",))[0]}
             _go(step - 1, here)
-        _skip_button(row, step)
+        if row.button("Skip the tour", key=f"{prefix}tour-skip-{step}", type="tertiary"):
+            _go(None, "")

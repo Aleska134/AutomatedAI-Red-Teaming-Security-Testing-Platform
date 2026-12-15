@@ -52,6 +52,9 @@ if not is_authenticated():
     st.navigation([_gate_page(path) for path in SIGNED_OUT_PATHS], position="hidden").run()
     st.stop()
 
+# The demo tour sits in the sidebar under the menu, above the profile; the page
+# fills this slot when it runs.
+tour_slot = st.sidebar.container()
 render_sidebar_profile(API_BASE_URL)
 
 brand_bar()
@@ -79,7 +82,7 @@ def _page(module, key):
     with the demo tour's card (if it is on) at the top."""
 
     def run():
-        tour.render(key)
+        tour.render(key, sidebar=tour_slot)
         module.render(simulations_data)
 
     return run
