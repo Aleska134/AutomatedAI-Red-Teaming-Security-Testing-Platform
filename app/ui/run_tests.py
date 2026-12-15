@@ -12,7 +12,7 @@ from app.services.security_scenarios import (
     select_scenarios,
 )
 from app.services.webhook_adapter import wake_webhook
-from app.ui import nav
+from app.ui import nav, tour
 from app.ui.common import (
     API_BASE_URL,
     fetch_all_simulations,
@@ -176,9 +176,15 @@ def _assessment_progress(assessment_id):
         "planned": assessment.get("total", len(results)),
     }
     st.session_state.pop("active_assessment", None)
+    tour.mark("run")
+    if st.session_state.pop(HARDENED_RUN_KEY, False):
+        tour.mark("hardened")
     fetch_all_simulations.clear()
     st.rerun(scope="app")
 
+
+# Whether the running assessment tests the demo's hardened chatbot (for the tour).
+HARDENED_RUN_KEY = "assessment_on_hardened"
 
 REPLAY_NOTICE = (
     "**Replay demo.** These are real tests recorded against the sample chatbot "
@@ -246,6 +252,7 @@ def render(simulations_data):
         targets = sorted(targets, key=lambda t: t.get("name") == DEMO_HARDENED_CHATBOT_NAME)
     target_options = ([] if replay and targets else [None]) + [t["target_id"] for t in targets]
     target_names = {t["target_id"]: f"{t['name']} ({t['webhook_url']})" for t in targets}
+    tour.marker("target-hardened")
     selected_target = st.selectbox(
         "Attack target",
         options=target_options,
@@ -354,6 +361,8 @@ def render(simulations_data):
             "You have used today's demo assessments. Thanks for trying it! To keep "
             "testing, sign out and create a company account, or come back tomorrow."
         )
+    tour.marker("run")
+    tour.marker("run-hardened")
     run_merchant_test = st.button(
         "Run security assessment",
         type="primary",
@@ -377,6 +386,11 @@ def render(simulations_data):
         response = api_post(API_BASE_URL, "/assessments", json=payload, timeout=30)
         if response.status_code == 202:
             st.session_state["active_assessment"] = response.json()["assessment_id"]
+            st.session_state[HARDENED_RUN_KEY] = any(
+                t.get("target_id") == selected_target
+                and t.get("name") == DEMO_HARDENED_CHATBOT_NAME
+                for t in targets or []
+            )
             st.session_state.pop("last_manual_test", None)
             st.rerun()
         else:
@@ -437,4 +451,5 @@ def render(simulations_data):
             batch_runs = [all_sims[rid] for rid in batch_ids if rid in all_sims]
             if batch_runs:
                 st.markdown("#### Download the report")
+                tour.marker("download")
                 render_report_download(batch_runs, key="assessment-report")

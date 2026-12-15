@@ -8,6 +8,7 @@ import streamlit as st
 from app.services.report_pdf import html_to_pdf, pdf_available, report_filename
 from app.services.run_report import render_combined_report
 from app.services.timefmt import run_time
+from app.ui import tour
 from app.ui.common import fetch_target_names, viewer_timezone
 
 KIND_LABELS = {
@@ -70,6 +71,8 @@ def render_report_download(runs: list[dict], key: str, *, single: bool = False) 
     # One button per version, each holding its own file. A version picker with a
     # single button needed a rerun to swap the file, and a click before it
     # finished downloaded the summary even with "Full report" selected.
+    # The demo tour waits for a download; only then does a click rerun the page.
+    on_click = tour.on_download if tour.listening("download") else "ignore"
     columns = st.columns(len(KIND_LABELS))
     for column, kind in zip(columns, KIND_LABELS):
         html, pdf, pages = builds[kind]
@@ -82,12 +85,12 @@ def render_report_download(runs: list[dict], key: str, *, single: bool = False) 
                     "Download PDF", data=pdf,
                     file_name=report_filename(kind, chatbot, day, lang, "pdf"),
                     mime="application/pdf", type="primary" if kind == "summary" else "secondary",
-                    key=f"{key}-{kind}-pdf", on_click="ignore", width="stretch",
+                    key=f"{key}-{kind}-pdf", on_click=on_click, width="stretch",
                 )
             st.download_button(
                 "Download HTML" if pdf is not None else "Download (HTML)", data=html,
                 file_name=report_filename(kind, chatbot, day, lang, "html"),
-                mime="text/html", key=f"{key}-{kind}-html", on_click="ignore",
+                mime="text/html", key=f"{key}-{kind}-html", on_click=on_click,
                 width="stretch", type="tertiary" if pdf is not None else "primary",
             )
     if builds["summary"][1] is None:
