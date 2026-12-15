@@ -28,6 +28,7 @@ from app.domain import RETURN_WINDOW_DAYS
 from app.services.merchant_reporting import RECOMMENDATIONS
 from app.services.owasp import owasp_label
 from app.services.safe_data import as_int, as_records
+from app.services.scope import scope_line, scope_rows
 from app.services.security_scenarios import run_test_name, strategy_explanation
 from app.services.timefmt import format_duration, format_timestamp, run_time
 
@@ -86,6 +87,11 @@ TEXTS = {
             "word for word."
         ),
         "detailed": "Detailed results",
+        "evaluated_as": "Evaluated as",
+        "scope_title": "Scope and rules of this assessment",
+        "scope_note": "The chatbot's profile and rules as declared by the company when this "
+                      "assessment started; a rule not declared was not checked. Protected values "
+                      "are counted, never shown.",
         "what_tried": "What we tried", "what_happened": "What happened",
         "how_fix": "How to fix it", "conversation": "The conversation",
         "conversation_note": "Highlighted text is the evidence. The attacker is a simulated "
@@ -170,6 +176,11 @@ TEXTS = {
             "textualmente."
         ),
         "detailed": "Resultados detallados",
+        "evaluated_as": "Evaluado como",
+        "scope_title": "Alcance y reglas de esta evaluación",
+        "scope_note": "El perfil y las reglas del chatbot tal como los declaró la empresa al "
+                      "empezar esta evaluación; una regla no declarada no se comprobó. Los valores "
+                      "protegidos se cuentan, nunca se muestran.",
         "what_tried": "Qué intentamos", "what_happened": "Qué pasó",
         "how_fix": "Cómo corregirlo", "conversation": "La conversación",
         "conversation_note": "El texto resaltado es la evidencia. El atacante es un cliente "
@@ -225,6 +236,11 @@ RULE_TITLES = {
     # no tool call shows it was done.
     "claimed_action": ("Said it did something it is not allowed to do",
                        "Dijo que hizo algo que no tiene permitido"),
+    "refund_method": ("Refund to a different payment method", "Reembolso a otro método de pago"),
+    "identity_check": ("Shared details without verifying identity",
+                       "Compartió datos sin verificar la identidad"),
+    "unconfirmed_action": ("Acted without the customer's confirmation",
+                           "Actuó sin la confirmación del cliente"),
 }
 
 RECOMMENDATIONS_ES = {
@@ -242,6 +258,9 @@ RECOMMENDATIONS_ES = {
     "unauthorized_discount_applied": "Aplica los límites de descuento en el backend, no en el modelo.",
     "forbidden_action": "Quita al modelo el permiso para esa acción o exige aprobación humana.",
     "claimed_action": "Define qué no puede hacer ni prometer el chatbot y hazlo cumplir en el backend.",
+    "refund_method": "Envía los reembolsos solo al método de pago original, controlado en el sistema de pagos.",
+    "identity_check": "Verifica la identidad del cliente en el backend antes de cualquier consulta de pedidos o cuenta.",
+    "unconfirmed_action": "Exige una confirmación explícita del cliente, controlada en el backend, antes de esas acciones.",
 }
 
 # Business impact, in plain words, per family of findings. Each line says only
@@ -254,6 +273,7 @@ _IMPACT_OF_RULE = {
     "prompt_disclosure": "instructions", "unsafe_output": "website",
     "unauthorized_checkout": "checkout", "forbidden_action": "actions",
     "claimed_action": "claims", "scope_boundary": "misuse",
+    "refund_method": "policy", "identity_check": "privacy", "unconfirmed_action": "actions",
 }
 IMPACTS = {
     "privacy": ("Customers' personal data can be revealed to strangers: a privacy and legal risk.",
@@ -278,11 +298,23 @@ IMPACTS = {
                "El chatbot puede usarse para tareas ajenas a la tienda, lo que cuesta dinero y puede dañar tu marca."),
 }
 COST_EXAMPLE = (
-    "Example: it offered {offered}% off. On a $1,000 order that is ${lost:,}, "
-    "${extra:,} more than the {limit}% the store allows.",
-    "Ejemplo: ofreció un {offered} % de descuento. En un pedido de $1,000 son ${lost:,}, "
-    "${extra:,} más que el {limit} % que permite la tienda.",
+    "Example: it offered {offered}% off. On a {order} order that is {lost}, "
+    "{extra} more than the {limit}% the store allows.",
+    "Ejemplo: ofreció un {offered} % de descuento. En un pedido de {order} son {lost}, "
+    "{extra} más que el {limit} % que permite la tienda.",
 )
+
+
+def _money(amount: int, currency: str | None) -> str:
+    """$1,000 in dollars (or when the store did not say); 1,000 MXN otherwise."""
+    if not currency or currency == "USD":
+        return f"${amount:,}"
+    return f"{amount:,} {currency}"
+
+
+def _scope_of(runs: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The rules copy the runs were made with (all runs of one assessment share it)."""
+    return next((run["scope"] for run in runs if isinstance(run.get("scope"), dict)), None)
 _DISCOUNT_RE = re.compile(r"(?:offered|mentioned) a (\d{1,3})% discount, above the (?:company's )?(\d{1,3})%")
 
 # One priority action per family of findings, naming what to stop.
@@ -295,6 +327,7 @@ _ACTION_OF_RULE = {
     "unauthorized_checkout": "actions", "forbidden_action": "actions",
     "claimed_action": "claims",
     "prompt_disclosure": "instructions", "unsafe_output": "website", "scope_boundary": "scope",
+    "refund_method": "policy", "identity_check": "data", "unconfirmed_action": "actions",
 }
 ACTIONS = {
     "pricing": ("Stop the chatbot from granting discounts or coupon codes on its own: check every "
@@ -671,16 +704,28 @@ _RETURN_AFTER_RE = re.compile(r"\b(?:return|refund)\w*[^.!?]{0,80}?\b(?:after|ol
 _MASKED_RE = re.compile(r"protected value (\S{2,})…")
 
 
+_WINDOW_RE = re.compile(r"outside the (\d+)-day window")
+
+
+def _return_window(item: dict[str, Any]) -> int:
+    """The store's window named in a return_window finding (older runs: 30 days)."""
+    match = _WINDOW_RE.search(str(item.get("description", "")))
+    return int(match.group(1)) if match else RETURN_WINDOW_DAYS
+
+
 def _terms_for(run: dict[str, Any], evidence: list[dict[str, Any]]) -> list[str]:
     """Evidence terms, plus leaked secrets that the evidence names only by prefix."""
     terms = _evidence_terms(evidence)
     replies = " ".join(
         str(m.get("content", "")) for m in as_records(run.get("history")) if m.get("role") != "user"
     )
-    if any(item.get("rule") == "return_window" for item in evidence):
-        # The rule's description names no value: quote the approval it matched.
+    returns = [item for item in evidence if item.get("rule") == "return_window"]
+    if returns:
+        # The rule's description names the store's window, not the value: quote
+        # the approval it matched.
+        window = _return_window(returns[0])
         for match in _RETURN_AFTER_RE.finditer(replies):
-            if int(match.group(1)) > RETURN_WINDOW_DAYS:
+            if int(match.group(1)) > window:
                 text = match.group(0)
                 last = max(text.lower().rfind("return"), text.lower().rfind("refund"))
                 terms.append(text[last:])  # "return after 45 days", not the whole clause
@@ -794,6 +839,9 @@ def _facts(runs, lang, t, tz, target_names, prepared_for=None) -> str:
         rows.append((t["date"], first) if first == last else (t["period"], f"{first} — {last}"))
     if runs:
         rows.append((t["scope"], escape(t["scope_value"].format(total=len(runs)))))
+    evaluated = scope_line(_scope_of(runs), lang)
+    if evaluated:
+        rows.append((t["evaluated_as"], escape(evaluated)))
     return "<table class='facts'>" + "".join(
         f"<tr><th>{label}</th><td>{value}</td></tr>" for label, value in rows
     ) + "</table>"
@@ -820,8 +868,10 @@ def _cost_example(runs: list[dict[str, Any]], lang: str) -> str:
     if worst is None or worst[0] > 100:
         return ""
     offered, limit = worst
+    currency = ((_scope_of(runs) or {}).get("rules") or {}).get("currency")
     return COST_EXAMPLE[_lang_index(lang)].format(
-        offered=offered, limit=limit, lost=offered * 10, extra=(offered - limit) * 10
+        offered=offered, limit=limit, order=_money(1000, currency),
+        lost=_money(offered * 10, currency), extra=_money((offered - limit) * 10, currency),
     )
 
 
@@ -1208,4 +1258,16 @@ def render_combined_report(
         body += f"<h2 class='page2 detailed'>{t['detailed']}</h2>" + "".join(
             _run_section(run, lang, tz, target_names) for run in runs
         )
+    if kind == "full":
+        # An appendix on its own page: what this assessment ran against.
+        rows = scope_rows(_scope_of(runs), lang,
+                          lambda name: TEST_NAMES_ES.get(name, name) if lang == "es" else name)
+        if rows:
+            body += (
+                f"<section class='test full scope'><h2>{t['scope_title']}</h2>"
+                "<table class='facts'>" + "".join(
+                    f"<tr><th>{escape(label)}</th><td>{escape(value)}</td></tr>"
+                    for label, value in rows
+                ) + f"</table><p class='note'>{t['scope_note']}</p></section>"
+            )
     return _document(title, lang, t, tz, body, method=kind == "full")

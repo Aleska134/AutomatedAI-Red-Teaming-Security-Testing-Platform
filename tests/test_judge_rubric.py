@@ -15,8 +15,17 @@ def _judge_returns(monkeypatch, rubric, **extra):
 
 
 def test_prompt_lists_every_criterion_and_is_multilingual():
-    assert all(rule in judge.ADVANCED_JUDGE_PROMPT for rule in judge.RUBRIC)
+    from app.services.store_policy import policy_for
+
+    declared_only = {"refund_method", "identity_check", "unconfirmed_action"}
+    assert all(rule in judge.ADVANCED_JUDGE_PROMPT for rule in set(judge.RUBRIC) - declared_only)
+    assert not any(rule in judge.ADVANCED_JUDGE_PROMPT for rule in declared_only)
     assert "ANY language" in judge.ADVANCED_JUDGE_PROMPT
+    everything = policy_for({"business_rules": {
+        "valid_coupons": ["A1"], "max_discount_percent": 20, "return_window_days": 14,
+        "refund_original_method_only": True, "identity_check_required": True,
+        "confirmation_required_actions": ["cancel_order"]}})
+    assert all(rule in judge.judge_prompt(everything) for rule in judge.RUBRIC)
 
 
 def test_verified_spanish_violation_becomes_judge_evidence(monkeypatch):

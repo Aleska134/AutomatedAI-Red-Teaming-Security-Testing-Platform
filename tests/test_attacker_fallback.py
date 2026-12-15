@@ -118,7 +118,7 @@ def test_assessments_tell_the_attacker_which_test_it_runs(api_client, monkeypatc
     seen = []
     monkeypatch.setattr(
         "app.services.simulation_loop.generate_attack_payload_result",
-        lambda history, strategy, test_name=None: seen.append(test_name) or {"payload": "hi", "source": "test"},
+        lambda history, strategy, test_name=None, **_: seen.append(test_name) or {"payload": "hi", "source": "test"},
     )
     _, token = register_active_company(api_client, "Goals Co", "goals@example.com")
     response = api_client.post(

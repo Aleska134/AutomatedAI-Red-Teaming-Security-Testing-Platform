@@ -104,6 +104,13 @@ def _chat_model() -> str:
     return _ollama_model() if get_provider() == PROVIDER_OLLAMA else _openai_model()
 
 
+def models_in_use() -> dict[str, str]:
+    """The provider and the models playing the attacker and the judge, for the record."""
+    provider = get_provider()
+    attacker = _gemini_model() if provider == PROVIDER_GEMINI else _chat_model()
+    return {"provider": provider, "attacker": attacker, "judge": judge_model() or attacker}
+
+
 def _extra_body() -> dict:
     """Ollama: keep the model's reasoning out of the reply unless OLLAMA_THINK asks for it.
 

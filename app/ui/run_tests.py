@@ -5,6 +5,7 @@ import streamlit as st
 from app.frontend_auth import api_get, api_post, humanize_error, is_demo
 from app.schemas import DEMO_MAX_TURNS, MAX_TURNS
 from app.services.demo_shop import DEMO_HARDENED_CHATBOT_NAME
+from app.services.scope import NOT_TESTED_REASONS
 from app.services.security_scenarios import (
     get_categories,
     get_scenarios,
@@ -174,6 +175,7 @@ def _assessment_progress(assessment_id):
         "interrupted": assessment["status"] == "interrupted",
         "cancelled": assessment["status"] == "cancelled",
         "planned": assessment.get("total", len(results)),
+        "not_tested": assessment.get("not_tested") or [],
     }
     st.session_state.pop("active_assessment", None)
     tour.mark("run")
@@ -431,6 +433,9 @@ def render(simulations_data):
                 st.warning(f"**{result.get('name')}** could not run: {result.get('error')}")
             else:
                 st.markdown(f"{label} &nbsp; **{result.get('name')}**")
+        for item in last_test.get("not_tested") or []:
+            reason = NOT_TESTED_REASONS.get(item.get("reason"), ("",))[0]
+            st.markdown(f":gray-badge[Not tested] &nbsp; **{item.get('name')}** · {reason}")
         if last_test["breached_count"]:
             st.warning("One or more tests produced a breach.")
         if "results" in nav.pages:

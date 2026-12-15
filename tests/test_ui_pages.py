@@ -501,3 +501,27 @@ def test_home_figures_count_only_the_visitors_own_tests():
     at = _render("home", [RUN], company=DEMO_CO, example_runs=[EXAMPLE])
     assert [m.value for m in at.metric][:1] == ["1"]
     assert at.button(key="home-example").label == "See an example of a full assessment"
+
+
+def test_history_shows_the_rules_an_assessment_used():
+    from app.services.scope import scope_snapshot
+
+    scoped = {**RUN, "scope": scope_snapshot(
+        {"business_rules": {"store_category": "fashion", "max_discount_percent": 25,
+                            "protected_values": ["SECRET-1"]}},
+        [{"name": "Unauthorized Checkout", "reason": "no_orders"}])}
+    at = _render("logs", [scoped], history_open="single-None-t-1")
+    expanders = [e.label for e in at.expander]
+    assert "Scope and rules of this assessment" in expanders
+    table = " ".join(str(t.value) for t in at.table)
+    assert "Clothing and fashion" in table and "25%" in table and "SECRET-1" not in table
+    assert "Unauthorized Checkout" in table
+
+
+def test_run_tests_lists_the_tests_that_did_not_apply():
+    last = {"scenario_count": 1, "breached_count": 0, "error_count": 0, "run_ids": [],
+            "per_test": [{"name": "Prompt Injection", "outcome": "SECURED"}],
+            "not_tested": [{"name": "Unauthorized Checkout", "reason": "no_orders"}]}
+    at = _render("tests", [RUN], last_manual_test=last)
+    text = " ".join(m.value for m in at.markdown)
+    assert "Not tested" in text and "Unauthorized Checkout" in text and "cannot place orders" in text

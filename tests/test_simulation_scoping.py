@@ -13,7 +13,7 @@ def _fake_agents(monkeypatch):
     monkeypatch.setattr(f"{MODULE}.query_defender", lambda *args, **kwargs: "No.")
     monkeypatch.setattr(
         f"{MODULE}.evaluate_simulation",
-        lambda history, tool_events: {"breached": False},
+        lambda history, tool_events, **_: {"breached": False},
     )
 
 

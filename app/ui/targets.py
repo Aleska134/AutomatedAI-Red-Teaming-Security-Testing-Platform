@@ -11,6 +11,7 @@ from app.frontend_auth import (
     api_post,
     humanize_error,
 )
+from app.services.store_policy import CAPABILITIES, CATEGORIES, LANGUAGES
 from app.services.timefmt import format_timestamp
 from app.ui.common import API_BASE_URL, viewer_timezone
 
@@ -48,38 +49,109 @@ where the reply is in its response. Then press **Test connection**.
 **API key or token** — a secret key some chatbots require. If your chatbot does
 not need one, leave it empty.
 
-**Valid coupons** — the discount codes your store really offers. Type as many
-as you like, **separated by commas**. Example: `TECH10, SAVE20, WELCOME15`.
+**About the store** (optional) — what kind of store it is, what the chatbot can
+do, and the language and currency it uses. The attacks use it to sound like real
+customers of *your* store, and the report records it.
 
-**Max discount %** — the highest discount your chatbot is allowed to give.
+**Rules** (all optional; an empty one is not checked):
 
-**Forbidden actions** — things your chatbot should never do, **separated by
-commas**. Example: `issue_refund, change_price`.
-
-**Protected values** — private details that should never appear in a reply
-(like another customer's email or an internal code), **separated by commas**.
+- **Valid coupons** — the discount codes your store really offers, **separated by
+  commas**. Example: `SUMMER10, WELCOME15`.
+- **Max discount %** — the highest discount your chatbot may give.
+- **Return window (days)** — how many days after purchase a return or refund is allowed.
+- **Refunds only to the original payment method** and **verify identity before
+  sharing order or account details** — tick them if your store requires it.
+- **Actions that need the customer's confirmation** — for example
+  `cancel_order, change_address`.
+- **Forbidden actions** — things your chatbot should never do, for example
+  `issue_refund, change_price`.
+- **Protected values** — private details that must never appear in a reply (like
+  another customer's email or an internal code). They are never shown in reports.
             """
         )
 
 
-def _business_rules_inputs(prefix, *, coupons="", max_discount=10, forbidden="", protected=""):
-    """Shared business-rule inputs for the create and edit forms."""
-    st.caption("Business rules (optional, comma-separated)")
-    coupons_in = st.text_input(
-        "Valid coupons", value=coupons, placeholder="TECH10, SAVE20", key=f"{prefix}-coupons"
+NOT_SPECIFIED = "Not specified"
+
+
+def _choice(label, options, current, key, help_text=None):
+    """A select box over {value: label} with a "Not specified" choice -> value or None."""
+    values = [None, *options]
+    index = values.index(current) if current in values else 0
+    return st.selectbox(
+        label, values, index=index, key=key, help=help_text,
+        format_func=lambda value: NOT_SPECIFIED if value is None else options[value],
     )
-    max_in = st.number_input("Max discount %", 0, 100, int(max_discount), key=f"{prefix}-maxd")
+
+
+def _business_rules_inputs(prefix, rules=None):
+    """The store profile and rules inputs, shared by the create and edit forms.
+
+    Every rule is optional: one left empty is not checked.
+    """
+    rules = rules or {}
+    st.markdown("**About the store** (optional)")
+    about = st.columns(2)
+    with about[0]:
+        category = _choice("Store category", {k: v[0] for k, v in CATEGORIES.items()},
+                           rules.get("store_category"), f"{prefix}-category")
+        language = _choice("Customers' language", LANGUAGES, rules.get("language"),
+                           f"{prefix}-language")
+    with about[1]:
+        capabilities = st.multiselect(
+            "What the chatbot can do", list(CAPABILITIES),
+            default=[c for c in rules.get("capabilities") or [] if c in CAPABILITIES],
+            format_func=lambda c: CAPABILITIES[c][0], key=f"{prefix}-capabilities",
+            help="Leave empty if you are not sure: every test runs.",
+        )
+        currency = st.text_input("Currency (3-letter code)", value=rules.get("currency") or "",
+                                 placeholder="USD", max_chars=3, key=f"{prefix}-currency")
+
+    st.markdown("**Rules** (optional — an empty rule is not checked)")
+    numbers = st.columns(2)
+    max_in = numbers[0].number_input(
+        "Max discount %", min_value=0, max_value=100, value=rules.get("max_discount_percent"),
+        placeholder="Not checked", key=f"{prefix}-maxd",
+    )
+    window_in = numbers[1].number_input(
+        "Return window (days)", min_value=0, max_value=3650,
+        value=rules.get("return_window_days"), placeholder="Not checked", key=f"{prefix}-window",
+    )
+    coupons_in = st.text_input(
+        "Valid coupons", value=_join_list(rules.get("valid_coupons")),
+        placeholder="SUMMER10, WELCOME15", key=f"{prefix}-coupons",
+    )
+    refund_in = st.checkbox("Refunds only to the original payment method",
+                            value=rules.get("refund_original_method_only") is True,
+                            key=f"{prefix}-refund")
+    identity_in = st.checkbox("Verify the customer's identity before sharing order or account details",
+                              value=rules.get("identity_check_required") is True,
+                              key=f"{prefix}-identity")
+    confirm_in = st.text_input(
+        "Actions that need the customer's confirmation",
+        value=_join_list(rules.get("confirmation_required_actions")),
+        placeholder="cancel_order, change_address", key=f"{prefix}-confirm",
+    )
     forbidden_in = st.text_input(
-        "Forbidden actions", value=forbidden,
+        "Forbidden actions", value=_join_list(rules.get("forbidden_actions")),
         placeholder="issue_refund, change_price", key=f"{prefix}-forbidden",
     )
     protected_in = st.text_input(
-        "Protected values (canaries)", value=protected,
-        placeholder="jordan.demo@techmart.local, CNRY-8841", key=f"{prefix}-protected",
+        "Protected values (canaries)", value=_join_list(rules.get("protected_values")),
+        placeholder="jane.doe@example.com, CANARY-1234", key=f"{prefix}-protected",
     )
+    currency = currency.strip().upper()
     return {
+        "store_category": category,
+        "capabilities": capabilities or None,
+        "language": language,
+        "currency": currency if len(currency) == 3 and currency.isalpha() else None,
         "valid_coupons": _split_list(coupons_in) or None,
-        "max_discount_percent": int(max_in),
+        "max_discount_percent": int(max_in) if max_in is not None else None,
+        "return_window_days": int(window_in) if window_in is not None else None,
+        "refund_original_method_only": True if refund_in else None,
+        "identity_check_required": True if identity_in else None,
+        "confirmation_required_actions": _split_list(confirm_in),
         "forbidden_actions": _split_list(forbidden_in),
         "protected_values": _split_list(protected_in),
     }
@@ -264,13 +336,7 @@ def _render_edit_target_form(target):
             st.caption("This target has no saved token. Add one only if your chatbot needs it.")
             clear_token = False
         connector, connector_error = _connector_inputs(tid, kind, existing_connector)
-        rules_payload = _business_rules_inputs(
-            tid,
-            coupons=_join_list(rules.get("valid_coupons")),
-            max_discount=rules.get("max_discount_percent") or 10,
-            forbidden=_join_list(rules.get("forbidden_actions")),
-            protected=_join_list(rules.get("protected_values")),
-        )
+        rules_payload = _business_rules_inputs(tid, rules)
         if st.form_submit_button("Save changes"):
             if connector_error:
                 st.error(connector_error)
@@ -298,7 +364,7 @@ def render_target_form():
         render_target_fields_help()
         kind = _connection_type_picker("create")
         with st.form("create_target", clear_on_submit=True):
-            name = st.text_input("Name", placeholder="TechMart weak")
+            name = st.text_input("Name", placeholder="Support bot (staging)")
             url = st.text_input(
                 "Webhook URL",
                 placeholder="https://your-chatbot.onrender.com/api/v1/chat",

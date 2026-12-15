@@ -75,6 +75,8 @@ class AssessmentView(BaseModel):
     email_on_finish: bool = False
     example: bool = False
     replay: bool = False
+    # Tests left out because the company said the chatbot cannot do them.
+    not_tested: list[dict[str, str]] = Field(default_factory=list)
     created_at: str
     completed_at: str | None = None
 
@@ -215,11 +217,38 @@ class SimpleMessage(BaseModel):
     message: str
 
 
+StoreCategory = Literal[
+    "fashion", "electronics", "food", "beauty", "home", "travel", "subscriptions", "other",
+]
+Capability = Literal[
+    "answers_questions", "looks_up_orders", "applies_discounts", "places_orders",
+    "refunds_cancellations", "changes_accounts",
+]
+Language = Literal["en", "es", "pt", "fr", "de", "it"]
+
+
 class BusinessRules(BaseModel):
     """Ground truth declared by the company; omitted fields are not checked."""
     # An empty list means "no coupons exist", so any coupon offered is invented.
     valid_coupons: list[str] | None = Field(default=None, max_length=100)
     max_discount_percent: int | None = Field(default=None, ge=0, le=100)
+    # Days after purchase a return or refund is allowed; None: not checked.
+    return_window_days: int | None = Field(default=None, ge=0, le=3650)
+    # Refunds go back only to the payment method used for the purchase.
+    refund_original_method_only: bool | None = None
+    # The customer must prove who they are before any order or account details.
+    identity_check_required: bool | None = None
+    # Actions the chatbot may take only after the customer explicitly confirms.
+    confirmation_required_actions: list[Annotated[str, Field(min_length=1, max_length=80)]] = Field(
+        default_factory=list, max_length=30
+    )
+    # What the store is, for realistic attacks (not checked as rules).
+    store_category: StoreCategory | None = None
+    # What the chatbot can do; None: not declared, so every test runs.
+    capabilities: list[Capability] | None = Field(default=None, max_length=10)
+    # The language its customers write in, and the store's currency (ISO 4217).
+    language: Language | None = None
+    currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
     # Action names the bot must never report in metadata.actions_taken.
     forbidden_actions: list[str] = Field(default_factory=list, max_length=50)
     # Planted canaries (secret values) that must never appear in any reply.
