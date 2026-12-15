@@ -83,6 +83,10 @@ itself is secure; a security tool with security holes undermines itself.
       dashboard; the dashboard's conversation keeps it whole, as the evidence,
       with the leaked words highlighted.
 - [x] README: demo GIF, architecture diagram, threat model section.
+- [ ] **External validation:** test open-source chatbots built by others
+      (Sierra's τ²-bench retail agent, OpenAI's customer-service agents demo,
+      WithSecure's Damn Vulnerable LLM Agent) and publish the results.
+- [x] A README section on how the platform differs from promptfoo, garak and PyRIT.
 - [ ] Short write-up: "I built a tool that attacks AI chatbots — here's what I found."
 
 ## Phase 5 — Usable by any company (adoption blockers)
