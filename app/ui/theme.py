@@ -33,39 +33,59 @@ div[data-testid="stMetric"] {
   border-radius: 12px !important; box-shadow: var(--shadow);
 }
 div[data-testid="stMetric"] { padding: 14px 16px; }
-/* The demo tour: a panel pinned to the corner, so the instruction stays in view
-   while the visitor scrolls to the control it names. Frosted rather than a solid
-   color, so it reads in light and dark mode alike. */
-.st-key-tour-card, .st-key-tour-mini {
-  position: fixed !important; right: 1.25rem; bottom: 4.25rem; z-index: 999990;
-}
-.st-key-tour-card {
-  width: min(380px, calc(100vw - 2.5rem)) !important;
-  max-height: calc(100vh - 6.5rem); overflow-y: auto;
-  background: color-mix(in srgb, var(--accent) 10%, transparent) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4);
+/* The demo tour. On a computer it lives in the sidebar, under the menu: it never
+   covers the page, and the sidebar widens a little while it is open. On a phone
+   the sidebar is closed, so a bar at the bottom shows it instead. Both copies
+   are drawn; these rules show the one that fits. */
+.st-key-tour-side, .st-key-tour-card {
+  background: color-mix(in srgb, var(--accent) 8%, transparent) !important;
   border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent) !important;
   border-left: 4px solid var(--accent) !important;
-  box-shadow: 0 10px 30px rgba(0,0,0,.18) !important;
-  padding: 0.9rem 1rem 0.8rem !important;
 }
-.st-key-tour-card .stMarkdown p, .st-key-tour-card li { font-size: 0.92rem; }
-.st-key-tour-mini { width: auto !important; }
-.st-key-tour-mini button { box-shadow: 0 6px 18px rgba(0,0,0,.2); }
-/* Room below the page so nothing has to stay under the panel. */
-.block-container:has(.st-key-tour-card) { padding-bottom: 24rem; }
-/* A laptop screen (800 px tall or so): keep the panel to the instruction, so
-   it does not cover the controls it points at. */
-@media (max-height: 940px) {
-  .st-key-tour-checklist { display: none; }
-  .st-key-tour-card { bottom: 1rem; width: min(340px, calc(100vw - 2.5rem)) !important; }
+.st-key-tour-side .stMarkdown p, .st-key-tour-side li { font-size: 0.9rem; }
+/* Only on a computer and only while the sidebar is open: a closed sidebar
+   slides away by its normal width, and a wider one would peek out. */
+@media (min-width: 641px) {
+  section[data-testid="stSidebar"][aria-expanded="true"]:has(.st-key-tour-side) {
+    width: 340px !important; min-width: 340px !important;
+  }
+}
+.st-key-tour-card, .st-key-tour-mini { display: none !important; }
+/* A computer with the sidebar closed: the tour comes back as a panel in the
+   corner, so closing the sidebar never hides it. */
+@media (min-width: 641px) {
+  .stApp:has(section[data-testid="stSidebar"][aria-expanded="false"]) .st-key-tour-card,
+  .stApp:has(section[data-testid="stSidebar"][aria-expanded="false"]) .st-key-tour-mini {
+    display: flex !important; position: fixed !important; z-index: 999990;
+    right: 1.25rem; bottom: 1rem;
+  }
+  .stApp:has(section[data-testid="stSidebar"][aria-expanded="false"]) .st-key-tour-card {
+    width: 340px !important; max-height: calc(100vh - 6rem); overflow-y: auto;
+    -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4);
+    box-shadow: 0 10px 30px rgba(0,0,0,.18) !important; padding: 0.9rem 1rem 0.8rem !important;
+  }
+  .stApp:has(section[data-testid="stSidebar"][aria-expanded="false"]) .st-key-m-tour-checklist {
+    display: none;
+  }
 }
 @media (max-width: 640px) {
-  .st-key-tour-card { left: 0.75rem; right: 0.75rem; bottom: 0.75rem;
-    width: auto !important; max-height: 40vh; }
-  /* On a phone the panel keeps to the instruction: the list would cover the page. */
-  .st-key-tour-checklist { display: none; }
-  .st-key-tour-mini { right: 0.75rem; bottom: 0.75rem; }
+  .st-key-tour-side { display: none !important; }
+  .st-key-tour-card, .st-key-tour-mini {
+    display: flex !important; position: fixed !important; z-index: 999990;
+    left: 0.75rem; right: 0.75rem; bottom: 0.75rem;
+  }
+  .st-key-tour-card {
+    width: auto !important; max-height: 40vh; overflow-y: auto;
+    -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4);
+    box-shadow: 0 10px 30px rgba(0,0,0,.18) !important;
+    padding: 0.9rem 1rem 0.8rem !important;
+  }
+  .st-key-tour-card .stMarkdown p { font-size: 0.92rem; }
+  .st-key-m-tour-checklist { display: none; }
+  .st-key-tour-mini { left: auto; width: auto !important; }
+  .st-key-tour-mini button { box-shadow: 0 6px 18px rgba(0,0,0,.2); }
+  /* Room below the page so nothing has to stay under the bar. */
+  .block-container:has(.st-key-tour-card) { padding-bottom: 16rem; }
 }
 /* The conversation in History and Compare: the chatbot's words as written,
    the evidence marked as in the reports. */

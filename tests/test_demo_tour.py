@@ -127,20 +127,33 @@ def test_after_the_hardened_test_the_tour_can_finish():
     assert at.session_state[TOUR_STATE_KEY] == 6
 
 
-def test_the_panel_folds_into_a_button_and_back():
+def test_the_tour_is_in_the_sidebar_and_in_a_phone_bar():
     at = _tour(2, here="tests")
-    at.button(key="tour-fold").click().run()
+    side = [b.key for b in at.sidebar.button]
+    assert side == ["tour-next-2", "tour-back-2", "tour-skip-2"]  # no fold on a computer
+    main = [b.key for b in at.main.button]
+    assert "m-tour-fold" in main and "m-tour-next-2" in main
+    # Both copies do the same thing.
+    at.button(key="m-tour-next-2").click().run()
+    assert at.session_state[TOUR_STATE_KEY] == 3
+
+
+def test_the_phone_bar_folds_into_a_button_and_back():
+    at = _tour(2, here="tests")
+    at.button(key="m-tour-fold").click().run()
     assert at.session_state[TOUR_MIN_KEY] is True
-    assert _keys(at) == ["tour-unfold"]
-    assert at.button(key="tour-unfold").label == "Tour · step 2 of 5"
-    at.button(key="tour-unfold").click().run()
+    main = [b.key for b in at.main.button]
+    assert main == ["m-tour-unfold"]
+    assert at.button(key="m-tour-unfold").label == "Tour · step 2 of 5"
+    assert "tour-next-2" in [b.key for b in at.sidebar.button]  # the sidebar stays
+    at.button(key="m-tour-unfold").click().run()
     assert TOUR_MIN_KEY not in at.session_state
 
 
 def test_the_end_recaps_where_things_are_and_offers_an_account():
     at = _tour(6, here="results")
     assert "Results › History" in _text(at) and "My chatbots" in _text(at)
-    labels = [b.label for b in at.button if b.key != "tour-fold"]
+    labels = [b.label for b in at.sidebar.button]
     assert labels == ["Create a company account", "Keep exploring"]
     at.button(key="tour-explore").click().run()
     assert TOUR_STATE_KEY not in at.session_state
