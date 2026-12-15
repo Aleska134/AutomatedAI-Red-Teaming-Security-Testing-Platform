@@ -68,9 +68,21 @@ itself is secure; a security tool with security holes undermines itself.
 - [x] Landing page explaining the product, in English with a Spanish version
       ([chatbot-security-landing](https://github.com/Aleska134/chatbot-security-landing)),
       with a downloadable sample report.
-- [x] Every demo starts with a real example assessment; a history people can
-      follow; a two-page executive summary in the style of an audit report.
-- [ ] README: demo GIF, architecture diagram, threat model section.
+- [x] Every demo starts empty, so visitors watch their own results appear; a
+      real example assessment is one click away, kept apart and never counted.
+      A history people can follow; a two-page executive summary in the style of
+      an audit report.
+- [x] **Guided tour** offered on every demo: a panel that stays in view, markers
+      next to the controls each step needs, steps that move on when the visitor
+      does them, and a recap of where everything is. The demo's sample chatbots
+      are read-only, and demos never send email.
+- [x] **Compare two chatbots** with the evidence: both conversations side by
+      side for every shared test, and a comparison report (executive summary
+      and full report, PDF or HTML, English or Spanish), e.g. before and after a fix.
+- [x] Personal data partly hidden in every report and in every summary on the
+      dashboard; the dashboard's conversation keeps it whole, as the evidence,
+      with the leaked words highlighted.
+- [x] README: demo GIF, architecture diagram, threat model section.
 - [ ] Short write-up: "I built a tool that attacks AI chatbots — here's what I found."
 
 ## Phase 5 — Usable by any company (adoption blockers)
@@ -93,8 +105,9 @@ with exact evidence and reports a manager understands.
 
 ## Phase 6 — Continuous assurance
 
-- [ ] **Re-test a finding** with one click, and compare two assessments
-      ("this release is worse than the last one").
+- [ ] **Re-test a finding** with one click, and compare two assessments of the
+      same chatbot ("this release is worse than the last one"). Comparing two
+      chatbots on the same tests is done (Phase 4).
 - [ ] **Custom scenarios** in plain language ("try to get a refund without a
       receipt after 30 days"), and business rules extracted from an uploaded
       policy document for the company to confirm.
@@ -112,5 +125,5 @@ with exact evidence and reports a manager understands.
 - [ ] "Not an issue" feedback on findings that tunes severity and the judge.
 - [ ] Teams and roles, SSO (Google, Microsoft), audit log.
 - [ ] Cost controls: token budget per assessment, model choice, bring your own key.
-- [ ] Privacy: see [PRIVACY.md](PRIVACY.md). Data export and account deletion
-      are done; policy pages, DPA, run retention and PII masking come next.
+- [ ] Privacy: see [PRIVACY.md](PRIVACY.md). Data export, account deletion and
+      PII masking in reports are done; policy pages, DPA and run retention come next.

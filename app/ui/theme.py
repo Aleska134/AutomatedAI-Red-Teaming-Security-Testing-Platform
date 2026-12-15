@@ -54,6 +54,12 @@ div[data-testid="stMetric"] { padding: 14px 16px; }
 .st-key-tour-mini button { box-shadow: 0 6px 18px rgba(0,0,0,.2); }
 /* Room below the page so nothing has to stay under the panel. */
 .block-container:has(.st-key-tour-card) { padding-bottom: 24rem; }
+/* A laptop screen (800 px tall or so): keep the panel to the instruction, so
+   it does not cover the controls it points at. */
+@media (max-height: 940px) {
+  .st-key-tour-checklist { display: none; }
+  .st-key-tour-card { bottom: 1rem; width: min(340px, calc(100vw - 2.5rem)) !important; }
+}
 @media (max-width: 640px) {
   .st-key-tour-card { left: 0.75rem; right: 0.75rem; bottom: 0.75rem;
     width: auto !important; max-height: 40vh; }
