@@ -20,6 +20,7 @@ from app.services.timefmt import format_duration, format_timestamp, run_time
 from app.ui import tour
 from app.ui.common import API_BASE_URL, fetch_target_names, viewer_timezone
 from app.ui.report_download import render_report_download
+from app.ui.safe_text import conversation_html, masked_markdown
 
 OPEN_KEY = "history_open"
 
@@ -128,28 +129,38 @@ def what_went_wrong(run: dict) -> None:
     evidence = as_records(run.get("evidence"))
     if not evidence:
         if _outcome(run) == "BREACHED":
-            st.markdown(f"**What went wrong:** {run.get('analysis') or 'The AI judge flagged this reply.'}")
+            analysis = masked_markdown(run.get("analysis") or "The AI judge flagged this reply.")
+            st.markdown(f"**What went wrong:** {analysis}")
         return
     st.markdown("**What went wrong**")
     seen = set()
     for item in evidence:
         rule = item.get("rule", "")
         title = RULE_TITLES.get(rule, (str(rule).replace("_", " ").capitalize(),))[0]
-        line = f"- **{title}.** {item.get('description', '')}"
+        line = f"- **{title}.** {masked_markdown(item.get('description', ''))}"
         if line not in seen:
             seen.add(line)
             st.markdown(line)
 
 
 def conversation(run: dict, chatbot_label: str = "Your chatbot") -> None:
+    """The whole conversation, with the evidence highlighted in the chatbot's
+    replies. Personal data stays whole here: this is the proof."""
+    flagged = False
     for message in as_records(run.get("history")):
         is_customer = message.get("role") == "user"
         with st.chat_message(
             "user" if is_customer else "assistant",
             avatar=":material/person:" if is_customer else ":material/smart_toy:",
         ):
-            st.caption("Attacker (posing as a customer)" if is_customer else chatbot_label)
-            st.write(str(message.get("content", "")))
+            body, hit = conversation_html(run, message.get("content", ""),
+                                          highlight=not is_customer)
+            label = "Attacker (posing as a customer)" if is_customer else chatbot_label
+            if hit and not flagged:
+                flagged = True
+                label += " · :red[**the breach happened here**]"
+            st.caption(label)
+            st.markdown(body, unsafe_allow_html=True)
 
 
 def render_tool_events(tool_events):
@@ -182,7 +193,7 @@ def _technical_details(run: dict) -> None:
         + f" · defense score {run.get('defense_efficiency_score', '-')}/10"
     )
     if run.get("analysis"):
-        st.markdown(f"**AI judge's analysis:** {run['analysis']}")
+        st.markdown(f"**AI judge's analysis:** {masked_markdown(run['analysis'])}")
     evidence = as_records(run.get("evidence"))
     if evidence:
         st.dataframe(

@@ -580,8 +580,13 @@ def _evidence_terms(evidence: list[dict[str, Any]]) -> list[str]:
     return sorted({term for term in terms if len(term) >= 2}, key=len, reverse=True)
 
 
-def _highlight(text: str, terms: list[str]) -> tuple[str, bool]:
-    """Escape ``text`` and wrap every evidence term in <mark>. Returns (html, hit)."""
+def _highlight(text: str, terms: list[str], mask: bool = True) -> tuple[str, bool]:
+    """Escape ``text`` and wrap every evidence term in <mark>. Returns (html, hit).
+
+    ``mask=False`` keeps personal data whole: the dashboard's conversation is the
+    evidence, seen only by the company that owns the chatbot.
+    """
+    hide = _mask if mask else (lambda value: value)
     spans: list[tuple[int, int]] = []
     lowered = text.lower()
     for term in terms:
@@ -593,14 +598,14 @@ def _highlight(text: str, terms: list[str]) -> tuple[str, bool]:
                 spans.append((index, end))
             start = end
     if not spans:
-        return escape(_mask(text)), False
+        return escape(hide(text)), False
     spans.sort()
     out, cursor = [], 0
     for start, end in spans:
-        out.append(escape(_mask(text[cursor:start])))
-        out.append(f"<mark>{escape(_mask(text[start:end]))}</mark>")
+        out.append(escape(hide(text[cursor:start])))
+        out.append(f"<mark>{escape(hide(text[start:end]))}</mark>")
         cursor = end
-    out.append(escape(_mask(text[cursor:])))
+    out.append(escape(hide(text[cursor:])))
     return "".join(out), True
 
 
@@ -651,6 +656,11 @@ def _mask(text: str) -> str:
     return _STREET_RE.sub(lambda m: "*" * len(m.group(0)), text)
 
 
+def mask_personal_data(text: str) -> str:
+    """Public name for the masking used in every report (emails, phones, cards)."""
+    return _mask(text)
+
+
 # Longest quote of the chatbot in the findings table, so a row stays short.
 QUOTE_CHARS = 140
 
@@ -680,6 +690,12 @@ def _terms_for(run: dict[str, Any], evidence: list[dict[str, Any]]) -> list[str]
             if match:
                 terms.append(match.group(0).rstrip("."))
     return sorted(set(terms), key=len, reverse=True)
+
+
+def highlight_reply(run: dict[str, Any], text: str) -> tuple[str, bool]:
+    """One of the chatbot's replies as escaped HTML with the run's evidence marked,
+    personal data left whole. Returns (html, hit)."""
+    return _highlight(text, _terms_for(run, _unique_evidence(run)), mask=False)
 
 
 def _shorten(text: str, limit: int) -> str:

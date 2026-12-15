@@ -14,6 +14,7 @@ from app.ui.common import (
     style_chart,
     viewer_timezone,
 )
+from app.ui.safe_text import masked_markdown
 
 
 def render_finding_card(finding):
@@ -35,7 +36,7 @@ def render_finding_card(finding):
             f"{finding['owasp']} · found {finding['count']} {times} "
             f"(simulation {seen}){last}"
         )
-        st.markdown(f"**What happened**\n\n{finding['description']}")
+        st.markdown(f"**What happened**\n\n{masked_markdown(finding['description'])}")
         st.success(f"**How to fix it**\n\n{finding['recommendation']}")
 
 
