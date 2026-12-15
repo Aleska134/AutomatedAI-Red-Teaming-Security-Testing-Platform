@@ -75,6 +75,8 @@ class AssessmentView(BaseModel):
     email_on_finish: bool = False
     example: bool = False
     replay: bool = False
+    # Tests left out because the company said the chatbot cannot do them.
+    not_tested: list[dict[str, str]] = Field(default_factory=list)
     created_at: str
     completed_at: str | None = None
 

@@ -68,6 +68,8 @@ def create_assessment(
     turns: int,
     target: dict[str, Any] | None,
     notify_email: str | None,
+    not_tested: list[dict[str, str]] | None = None,
+    scope: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Queue an assessment; refuse while another one of the company is active."""
     if any(a.get("status") in ACTIVE for a in assessments_collection.find(company_id=company_id)):
@@ -88,6 +90,9 @@ def create_assessment(
         "run_ids": [],
         "notify_email": notify_email,
         "notified": False,
+        "not_tested": list(not_tested or []),
+        # The rules and profile as they were when it started; each test keeps it.
+        "scope": scope,
         "created_at": _now(),
         "completed_at": None,
     }
@@ -126,7 +131,7 @@ def run_assessment(assessment_id: str, *, target: dict | None, customer_id: str)
         create_test_run(
             run_id=run_id, strategy=scenario["strategy"], turns_requested=record["turns"],
             company_id=company_id, target_id=record.get("target_id"),
-            test_name=scenario["name"],
+            test_name=scenario["name"], scope=record.get("scope"),
         )
         execute_simulation_run(
             run_id, strategy=scenario["strategy"], turns=record["turns"], history=[],

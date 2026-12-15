@@ -43,6 +43,7 @@ from app.services.notify import email_enabled
 from app.services.replay import chatbot_for, load_bank, replay_assessment, replay_for
 from app.services.report_pdf import html_to_pdf, pdf_available, report_filename
 from app.services.run_report import render_run_report
+from app.services.scope import scope_snapshot, split_by_capabilities
 from app.services.security_evaluation import evaluate_webhook_metadata
 from app.services.security_scenarios import select_scenarios
 from app.services.simulation_loop import execute_simulation_run
@@ -231,12 +232,23 @@ def start_assessment(
         scenarios = [s for s in scenarios if s.name in recorded]
     if not scenarios:
         raise HTTPException(status_code=400, detail="Choose at least one test to run.")
+    # A test the chatbot cannot do (by the company's own word) is reported as
+    # "not tested", never run and counted as held.
+    scenarios, not_tested = split_by_capabilities(scenarios, target)
+    if not scenarios:
+        raise HTTPException(
+            status_code=400,
+            detail="None of the chosen tests applies to what this chatbot can do "
+                   "(My chatbots → What the chatbot can do).",
+        )
     try:
         record = create_assessment(
             company_id=company_id,
             scenarios=[{"name": s.name, "strategy": s.strategy} for s in scenarios],
             turns=payload.turns,
             target=target,
+            not_tested=not_tested,
+            scope=scope_snapshot(target, not_tested, replay=bool(replay)),
             # A demo's address is a placeholder nobody reads: never promise or
             # attempt an email for it.
             notify_email=None if principal["company"].get("is_demo") else principal["user"]["email"],

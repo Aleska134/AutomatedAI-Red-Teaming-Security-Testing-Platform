@@ -15,6 +15,7 @@ from app.services.batch_runner import target_display_name
 from app.services.owasp import owasp_label
 from app.services.run_report import RULE_TITLES
 from app.services.safe_data import as_int, as_records
+from app.services.scope import scope_rows
 from app.services.security_scenarios import run_test_name, strategy_explanation
 from app.services.timefmt import format_duration, format_timestamp, run_time
 from app.ui import tour
@@ -261,6 +262,12 @@ def render_group(group: dict) -> None:
     st.markdown(summary(group["runs"]))
 
     runs = sort_runs(group["runs"])
+    rows = scope_rows(next((r["scope"] for r in runs if isinstance(r.get("scope"), dict)), None))
+    if rows:
+        with st.expander("Scope and rules of this assessment", icon=":material/rule:"):
+            st.caption("As the company declared them when the assessment started. A rule not "
+                       "declared was not checked.")
+            st.table({"": [label for label, _ in rows], "Value": [value for _, value in rows]})
     if len({r.get("target_id") for r in runs}) == 1:
         with st.expander("Download the report (PDF)", icon=":material/download:"):
             render_report_download(runs, key=f"report-{group['key']}", single=len(runs) == 1)

@@ -172,6 +172,7 @@ def replay_assessment(assessment_id: str, *, bank: dict | None = None) -> None:
             company_id=company_id, target_id=record.get("target_id"),
             number=index + 1, began=began,
             seconds=max(pause, 1), replay=True,
+            **({"scope": record["scope"]} if record.get("scope") else {}),
         )
         result = outcome(source)
         breached += result == "BREACHED"

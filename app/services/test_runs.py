@@ -20,8 +20,13 @@ def create_test_run(
     company_id: str | None = None,
     target_id: str | None = None,
     test_name: str | None = None,
+    scope: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Create a queued test record before execution begins."""
+    """Create a queued test record before execution begins.
+
+    ``scope`` is the copy of the rules and profile the test runs against
+    (``app.services.scope``), kept so its report shows them later.
+    """
     timestamp = utc_now()
     record = {
         "run_id": run_id,
@@ -39,6 +44,8 @@ def create_test_run(
         "failed_at": None,
         "error": None,
     }
+    if scope is not None:
+        record["scope"] = scope
     sessions_collection.insert(record)
     return record
 

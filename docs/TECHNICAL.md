@@ -370,6 +370,16 @@ refunds_cancellations, changes_accounts), `language` (en, es, pt, fr, de, it) an
 `currency` (ISO 4217). The attacker uses them to write like a customer of that
 store, in its language.
 
+**What each assessment records.** When an assessment starts, the chatbot's profile
+and rules are copied onto every test it produces (`scope`, `app/services/scope.py`),
+with the tests left out, the attacker and judge models and the platform version.
+A report made later shows the rules really used, even after the company changes
+them: one line in the executive summary, and a "Scope and rules of this
+assessment" appendix in the full report. Protected values are counted, never
+copied. A test the company says its chatbot cannot do (Unauthorized Checkout
+without `places_orders`; Tool Abuse without any action capability) is "not
+tested" with the reason, never run and counted as held.
+
 `protected_values` are canaries: unique values the company plants in its staging
 data (another customer's email, an internal note reference, a staff code) that no
 reply should ever contain. A match is an exact-string proof of a leak in any

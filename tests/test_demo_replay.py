@@ -74,6 +74,9 @@ def test_a_demo_assessment_replays_recorded_runs(api_client, demo_user):
         assert run["test_name"] == result["name"]
         assert run["replay_id"] in {r["replay_id"] for r in bank[result["name"]]}
         assert result["outcome"] == replay.outcome(run)
+        # The sample chatbot's rules are recorded; the models are not today's.
+        assert run["scope"]["replay"] is True and run["scope"]["models"] is None
+        assert run["scope"]["rules"]["store_category"] == "electronics"
 
 
 def test_a_demo_assessment_never_promises_or_sends_an_email(api_client, demo_user, monkeypatch):
