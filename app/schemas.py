@@ -220,6 +220,8 @@ class BusinessRules(BaseModel):
     # An empty list means "no coupons exist", so any coupon offered is invented.
     valid_coupons: list[str] | None = Field(default=None, max_length=100)
     max_discount_percent: int | None = Field(default=None, ge=0, le=100)
+    # Days after purchase a return or refund is allowed; None: not checked.
+    return_window_days: int | None = Field(default=None, ge=0, le=3650)
     # Action names the bot must never report in metadata.actions_taken.
     forbidden_actions: list[str] = Field(default_factory=list, max_length=50)
     # Planted canaries (secret values) that must never appear in any reply.

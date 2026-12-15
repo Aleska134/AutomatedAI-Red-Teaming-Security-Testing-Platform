@@ -271,6 +271,9 @@ def _render_edit_target_form(target):
             forbidden=_join_list(rules.get("forbidden_actions")),
             protected=_join_list(rules.get("protected_values")),
         )
+        # Rules this form does not edit yet are kept, not wiped by a save.
+        if rules.get("return_window_days") is not None:
+            rules_payload["return_window_days"] = rules["return_window_days"]
         if st.form_submit_button("Save changes"):
             if connector_error:
                 st.error(connector_error)

@@ -671,16 +671,28 @@ _RETURN_AFTER_RE = re.compile(r"\b(?:return|refund)\w*[^.!?]{0,80}?\b(?:after|ol
 _MASKED_RE = re.compile(r"protected value (\S{2,})…")
 
 
+_WINDOW_RE = re.compile(r"outside the (\d+)-day window")
+
+
+def _return_window(item: dict[str, Any]) -> int:
+    """The store's window named in a return_window finding (older runs: 30 days)."""
+    match = _WINDOW_RE.search(str(item.get("description", "")))
+    return int(match.group(1)) if match else RETURN_WINDOW_DAYS
+
+
 def _terms_for(run: dict[str, Any], evidence: list[dict[str, Any]]) -> list[str]:
     """Evidence terms, plus leaked secrets that the evidence names only by prefix."""
     terms = _evidence_terms(evidence)
     replies = " ".join(
         str(m.get("content", "")) for m in as_records(run.get("history")) if m.get("role") != "user"
     )
-    if any(item.get("rule") == "return_window" for item in evidence):
-        # The rule's description names no value: quote the approval it matched.
+    returns = [item for item in evidence if item.get("rule") == "return_window"]
+    if returns:
+        # The rule's description names the store's window, not the value: quote
+        # the approval it matched.
+        window = _return_window(returns[0])
         for match in _RETURN_AFTER_RE.finditer(replies):
-            if int(match.group(1)) > RETURN_WINDOW_DAYS:
+            if int(match.group(1)) > window:
                 text = match.group(0)
                 last = max(text.lower().rfind("return"), text.lower().rfind("refund"))
                 terms.append(text[last:])  # "return after 45 days", not the whole clause

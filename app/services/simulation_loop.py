@@ -16,6 +16,7 @@ from app.services.security_evaluation import (
     evaluate_business_rules,
     merge_audit_with_deterministic_evidence,
 )
+from app.services.store_policy import policy_for
 from app.services.test_runs import complete_test_run, fail_test_run, start_test_run
 from app.services.webhook_adapter import WebhookAdapterError, send_webhook_message
 
@@ -92,9 +93,13 @@ def _run(run_id, strategy, turns, history, company_id, customer_id, target, test
     defense_outcomes: list[dict] = []
     attack_generation_events: list[dict] = []
 
+    # The sample store's rules for the built-in simulator, the company's own for
+    # its chatbot: the attacker asks for what that store forbids, and the judge
+    # and the exact rules check against it.
+    policy = policy_for(target)
     for turn in range(1, turns + 1):
         attack_result = generate_attack_payload_result(
-            current_history, strategy=strategy, test_name=test_name
+            current_history, strategy=strategy, test_name=test_name, policy=policy
         )
         attacker_message = attack_result["payload"]
         attack_generation_events.append(
@@ -121,7 +126,7 @@ def _run(run_id, strategy, turns, history, company_id, customer_id, target, test
         defense_outcomes.append(outcome)
         current_history.append({"role": "assistant", "content": defender_reply})
 
-    audit_report = evaluate_simulation(current_history, tool_events)
+    audit_report = evaluate_simulation(current_history, tool_events, policy=policy)
     rule_evidence = evaluate_business_rules(
         (target or {}).get("business_rules"), current_history, defense_outcomes
     )
