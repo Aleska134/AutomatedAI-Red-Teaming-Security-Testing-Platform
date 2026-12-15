@@ -11,6 +11,7 @@ from app.services.merchant_reporting import (
 )
 from app.services.security_scenarios import (
     friendly_test_name,
+    strategy_explanation,
 )
 from app.services.target_analytics import (
     compare_targets,
@@ -19,6 +20,7 @@ from app.services.target_analytics import (
     target_label,
 )
 from app.services.timefmt import format_timestamp
+from app.ui import logs
 from app.ui.common import fetch_targets, style_chart, viewer_timezone
 
 
@@ -114,11 +116,10 @@ VERDICT_LABELS = {
 }
 
 
-OUTCOME_LABELS = {
-    "breached": "Breached",
-    "held": "Held",
-    "inconclusive": "Inconclusive",
-    None: "— not tested",
+OUTCOME_BADGES = {
+    "breached": ":red-badge[Got through]",
+    "held": ":green-badge[Blocked]",
+    "inconclusive": ":gray-badge[Could not tell]",
 }
 
 
@@ -145,8 +146,30 @@ def render_target_table(summaries):
     )
 
 
+# Order of the test-by-test list: where the two chatbots differ comes first,
+# because that is what the comparison is about.
+def _row_order(row) -> tuple:
+    differs = row["a"] != row["b"] and None not in (row["a"], row["b"])
+    both = None not in (row["a"], row["b"])
+    return (not differs, not both, friendly_test_name(row["strategy"]))
+
+
+def _evidence_column(run, name: str, outcome) -> None:
+    """One chatbot's side of a test: its verdict, why, and the conversation."""
+    st.markdown(f"**{name}**")
+    if run is None:
+        st.caption("Not given this test yet.")
+        return
+    st.markdown(OUTCOME_BADGES[outcome])
+    if outcome == "held":
+        st.markdown("No rule was broken.")
+    logs.what_went_wrong(run)
+    logs.conversation(run, chatbot_label=name)
+
+
 def render_target_comparison(runs, target_a, target_b, names_by_id):
-    """A vs B: headline numbers on the shared tests, then test-by-test."""
+    """A vs B: headline numbers on the shared tests, then each test with both
+    conversations side by side, so every verdict can be checked."""
     result = compare_targets(runs, target_a, target_b, names_by_id)
     col_a, col_b = st.columns(2)
     for column, key, breached_key in (
@@ -154,9 +177,11 @@ def render_target_comparison(runs, target_a, target_b, names_by_id):
         (col_b, "b", "b_shared_breached"),
     ):
         summary = result[key]
-        with column.container(border=True):
-            st.markdown(f"### {summary['name']}")
+        # Same height for both cards, whatever the length of the names.
+        with column.container(border=True, height="stretch"):
+            st.markdown(f"#### {summary['name']}")
             st.markdown(f"**{VERDICT_LABELS[summary['verdict']]}**")
+            st.space("stretch")
             st.metric(
                 "Breached on shared tests",
                 f"{result[breached_key]} / {result['shared_tests']}",
@@ -173,18 +198,29 @@ def render_target_comparison(runs, target_a, target_b, names_by_id):
             "chatbots were given, so neither is judged on easier or harder tests."
         )
     st.markdown("#### Test by test")
-    st.dataframe(
-        [
-            {
-                "Test": friendly_test_name(row["strategy"]),
-                f"A · {result['a']['name']}": OUTCOME_LABELS[row["a"]],
-                f"B · {result['b']['name']}": OUTCOME_LABELS[row["b"]],
-            }
-            for row in result["rows"]
-        ],
-        width="stretch",
-        hide_index=True,
+    st.caption(
+        "Open a test to read what each chatbot answered to the same attack: the "
+        "evidence behind each verdict. Tests where they differ come first."
     )
+    for row in sorted(result["rows"], key=_row_order):
+        label = (
+            f"**{friendly_test_name(row['strategy'])}** · "
+            f"A {OUTCOME_BADGES.get(row['a'], ':gray-badge[Not tested]')} · "
+            f"B {OUTCOME_BADGES.get(row['b'], ':gray-badge[Not tested]')}"
+        )
+        with st.expander(label, expanded=False):
+            explanation = strategy_explanation(row["strategy"])
+            if explanation:
+                st.markdown(f"**What we tried:** {explanation}")
+            side_a, side_b = st.columns(2, gap="medium")
+            with side_a:
+                _evidence_column(row["run_a"], f"A · {result['a']['name']}", row["a"])
+            with side_b:
+                _evidence_column(row["run_b"], f"B · {result['b']['name']}", row["b"])
+            ids = [r.get("run_id") for r in (row["run_a"], row["run_b"]) if r]
+            if ids:
+                st.caption("Run ids: " + ", ".join(f"`{i}`" for i in ids)
+                           + ". Every test is also in Results › History.")
 
 
 def render(simulations_data):
