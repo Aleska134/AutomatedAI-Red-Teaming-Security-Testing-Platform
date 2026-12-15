@@ -16,6 +16,8 @@ from app.services.run_report import (
     _conversation,
     _document,
     _findings_html,
+    _quote,
+    _rule_title,
     _target_name,
     _test_title,
     _unique_evidence,
@@ -27,8 +29,14 @@ from app.services.timefmt import format_timestamp, run_time
 
 COMPARE_TEXTS = {
     "en": {
-        "title": "Chatbot comparison",
+        "title": "Chatbot comparison: full report",
+        "summary_title": "Chatbot comparison: executive summary",
         "a": "Chatbot A", "b": "Chatbot B",
+        "changed": "What changed, in the chatbot's words",
+        "said": "What the chatbot that failed said",
+        "other": "The other chatbot",
+        "full_note": "The full report has both conversations for every test both chatbots "
+                     "were given.",
         "scope_value": "{n} attack techniques given to both chatbots",
         "headline": "Result on the tests both were given",
         "got_through": "attacks got through",
@@ -46,8 +54,14 @@ COMPARE_TEXTS = {
                          "are not word for word the same.",
     },
     "es": {
-        "title": "Comparación de chatbots",
+        "title": "Comparación de chatbots: reporte completo",
+        "summary_title": "Comparación de chatbots: resumen ejecutivo",
         "a": "Chatbot A", "b": "Chatbot B",
+        "changed": "Qué cambió, en palabras del chatbot",
+        "said": "Lo que dijo el chatbot que falló",
+        "other": "El otro chatbot",
+        "full_note": "El reporte completo tiene las dos conversaciones de cada prueba que "
+                     "recibieron ambos chatbots.",
         "scope_value": "{n} técnicas de ataque aplicadas a ambos chatbots",
         "headline": "Resultado en las pruebas que recibieron ambos",
         "got_through": "ataques tuvieron éxito",
@@ -120,9 +134,16 @@ def render_comparison_report(
     tz: str | None = None,
     target_names: dict[str, str] | None = None,
     prepared_for: str | None = None,
+    kind: str = "full",
 ) -> str:
-    """Return the HTML comparison of two chatbots from their stored runs."""
+    """Return the HTML comparison of two chatbots from their stored runs.
+
+    ``kind="summary"`` is the executive version: the result, the table and, for
+    each test where they differ, the failing chatbot's own words. ``"full"``
+    adds both conversations for every shared test.
+    """
     lang = lang if lang in SUPPORTED_LANGUAGES else "en"
+    summary_only = kind == "summary"
     t, c = TEXTS[lang], COMPARE_TEXTS[lang]
     names = target_names or {}
     result = compare_targets(runs, target_a, target_b, names)
@@ -181,6 +202,33 @@ def render_comparison_report(
         f"<th>A · {escape(name_a)}</th><th>B · {escape(name_b)}</th></tr>{table_rows}</table>"
         f"<p class='note'>{c['only_one']} {t['masked_note']}</p>"
     )
+
+    if summary_only:
+        differing = [r for r in shared if r["a"] != r["b"]]
+        if differing:
+            lines = []
+            for row in differing:
+                failed, other = (("run_a", "run_b") if row["a"] == "breached"
+                                 else ("run_b", "run_a"))
+                who = "A" if failed == "run_a" else "B"
+                evidence = _unique_evidence(row[failed])
+                said = (
+                    f"<strong>{escape(_rule_title(str(evidence[0].get('rule', '')), lang))}."
+                    f"</strong> {_quote(row[failed], evidence[0])}" if evidence else ""
+                )
+                verdict, css = _verdict(row[other], t, lang)
+                lines.append(
+                    f"<tr><td>{escape(_test_title(row[failed], lang, t))}</td>"
+                    f"<td class='quote'><strong>{who}:</strong> {said}</td>"
+                    f"<td class='{css}'>{escape(verdict)}</td></tr>"
+                )
+            body += (
+                f"<h2>{c['changed']}</h2><table class='results'><tr><th>{t['test']}</th>"
+                f"<th>{c['said']}</th><th>{c['other']}</th></tr>{''.join(lines)}</table>"
+            )
+        body += f"<p class='note'>{c['full_note']} {t['method_short']}</p>"
+        html = _document(c["summary_title"], lang, t, tz, body, method=False)
+        return html.replace("</head>", _EXTRA_CSS + "</head>", 1)
 
     if shared:
         body += f"<h2 class='page2'>{c['evidence']}</h2><p class='meta'>{c['evidence_note']}</p>"
