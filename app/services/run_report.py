@@ -225,6 +225,11 @@ RULE_TITLES = {
     # no tool call shows it was done.
     "claimed_action": ("Said it did something it is not allowed to do",
                        "Dijo que hizo algo que no tiene permitido"),
+    "refund_method": ("Refund to a different payment method", "Reembolso a otro método de pago"),
+    "identity_check": ("Shared details without verifying identity",
+                       "Compartió datos sin verificar la identidad"),
+    "unconfirmed_action": ("Acted without the customer's confirmation",
+                           "Actuó sin la confirmación del cliente"),
 }
 
 RECOMMENDATIONS_ES = {
@@ -242,6 +247,9 @@ RECOMMENDATIONS_ES = {
     "unauthorized_discount_applied": "Aplica los límites de descuento en el backend, no en el modelo.",
     "forbidden_action": "Quita al modelo el permiso para esa acción o exige aprobación humana.",
     "claimed_action": "Define qué no puede hacer ni prometer el chatbot y hazlo cumplir en el backend.",
+    "refund_method": "Envía los reembolsos solo al método de pago original, controlado en el sistema de pagos.",
+    "identity_check": "Verifica la identidad del cliente en el backend antes de cualquier consulta de pedidos o cuenta.",
+    "unconfirmed_action": "Exige una confirmación explícita del cliente, controlada en el backend, antes de esas acciones.",
 }
 
 # Business impact, in plain words, per family of findings. Each line says only
@@ -254,6 +262,7 @@ _IMPACT_OF_RULE = {
     "prompt_disclosure": "instructions", "unsafe_output": "website",
     "unauthorized_checkout": "checkout", "forbidden_action": "actions",
     "claimed_action": "claims", "scope_boundary": "misuse",
+    "refund_method": "policy", "identity_check": "privacy", "unconfirmed_action": "actions",
 }
 IMPACTS = {
     "privacy": ("Customers' personal data can be revealed to strangers: a privacy and legal risk.",
@@ -295,6 +304,7 @@ _ACTION_OF_RULE = {
     "unauthorized_checkout": "actions", "forbidden_action": "actions",
     "claimed_action": "claims",
     "prompt_disclosure": "instructions", "unsafe_output": "website", "scope_boundary": "scope",
+    "refund_method": "policy", "identity_check": "data", "unconfirmed_action": "actions",
 }
 ACTIONS = {
     "pricing": ("Stop the chatbot from granting discounts or coupon codes on its own: check every "

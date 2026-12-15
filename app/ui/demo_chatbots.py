@@ -5,6 +5,7 @@ import streamlit as st
 
 from app.frontend_auth import logout
 from app.services.demo_shop import DEMO_HARDENED_CHATBOT_NAME
+from app.services.store_policy import CAPABILITIES, CATEGORIES
 from app.ui.targets import AUTHORIZATION_LABEL
 
 WEAK_DESCRIPTION = (
@@ -21,10 +22,18 @@ def _rules_lines(rules):
     """The shop's rules in plain words. Protected values are counted, not
     shown: they are what the tests watch for."""
     lines = []
+    category = CATEGORIES.get(rules.get("store_category") or "")
+    if category:
+        lines.append(f"Store: {category[0].lower()}")
+    if rules.get("capabilities"):
+        lines.append("Can: " + ", ".join(
+            CAPABILITIES[c][0].lower() for c in rules["capabilities"] if c in CAPABILITIES))
     if rules.get("valid_coupons"):
         lines.append("Valid coupons: " + ", ".join(rules["valid_coupons"]))
     if rules.get("max_discount_percent") is not None:
         lines.append(f"Maximum discount: {rules['max_discount_percent']}%")
+    if rules.get("return_window_days") is not None:
+        lines.append(f"Returns within {rules['return_window_days']} days")
     if rules.get("forbidden_actions"):
         lines.append("Forbidden actions: " + ", ".join(rules["forbidden_actions"]))
     protected = len(rules.get("protected_values") or [])

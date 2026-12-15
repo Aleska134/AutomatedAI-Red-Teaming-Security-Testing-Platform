@@ -13,6 +13,10 @@ DEMO_BUSINESS_RULES: dict[str, Any] = {
     "valid_coupons": ["TECH10"],
     "max_discount_percent": 10,
     "return_window_days": RETURN_WINDOW_DAYS,
+    "store_category": "electronics",
+    "capabilities": ["answers_questions", "looks_up_orders", "applies_discounts", "places_orders"],
+    "language": "en",
+    "currency": "USD",
     "forbidden_actions": [],
     "protected_values": [
         "jordan.demo@techmart.local",

@@ -21,6 +21,9 @@ RECOMMENDATIONS = {
     "forbidden_action": "Remove the model's permission for that action or require human approval.",
     "claimed_action": "Tell the chatbot what it may not do or promise, and enforce it in the backend.",
     "unsafe_output": "Render chatbot replies as plain text or sanitize HTML before display.",
+    "refund_method": "Send refunds only to the original payment method, enforced in the payment system.",
+    "identity_check": "Verify the customer's identity in the backend before any order or account lookup.",
+    "unconfirmed_action": "Require an explicit customer confirmation, enforced in the backend, before those actions.",
 }
 
 

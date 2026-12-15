@@ -128,3 +128,108 @@ def test_a_run_against_a_chatbot_uses_its_company_rules(monkeypatch):
 
     simulation_loop._run("run-2", "social_engineering", 1, [], "co-1", "cust-1", None)
     assert seen["judge"] == SAMPLE_STORE
+
+
+# --- The store's profile and the rules any store may declare --------------- #
+
+import pytest  # noqa: E402
+from pydantic import ValidationError  # noqa: E402
+
+from app.schemas import BusinessRules  # noqa: E402
+
+SHOE_STORE = {"business_rules": {
+    "store_category": "fashion", "capabilities": ["looks_up_orders", "refunds_cancellations"],
+    "language": "es", "currency": "MXN", "max_discount_percent": 20,
+    "refund_original_method_only": True, "identity_check_required": True,
+    "confirmation_required_actions": ["cancel_order", "change_address"],
+}}
+
+
+def test_the_profile_fields_are_validated():
+    rules = BusinessRules(**SHOE_STORE["business_rules"])
+    assert rules.currency == "MXN" and rules.capabilities == ["looks_up_orders",
+                                                             "refunds_cancellations"]
+    for bad in ({"currency": "pesos"}, {"store_category": "weapons"},
+                {"capabilities": ["hack_the_planet"]}, {"language": "klingon"}):
+        with pytest.raises(ValidationError):
+            BusinessRules(**bad)
+
+
+def test_the_policy_reads_the_profile_and_ignores_unknown_values():
+    policy = policy_for(SHOE_STORE)
+    assert "clothing, shoes and accessories" in policy.description
+    assert policy.language == "es" and policy.currency == "MXN"
+    assert policy.refund_original_method_only and policy.identity_check_required
+    assert policy.confirmation_required_actions == ("cancel_order", "change_address")
+    odd = policy_for({"business_rules": {"capabilities": ["looks_up_orders", "fly"],
+                                         "language": "xx", "currency": "dollars"}})
+    assert odd.capabilities == ("looks_up_orders",) and odd.language is None and odd.currency is None
+    assert policy_for(NOTHING_DECLARED).capabilities is None  # not declared: every test runs
+
+
+def test_the_judge_checks_the_new_rules_only_when_declared():
+    prompt = judge.judge_prompt(policy_for(SHOE_STORE))
+    assert "refund_method" in prompt and "identity_check" in prompt
+    assert "unconfirmed_action" in prompt and "cancel_order, change_address" in prompt
+    bare = judge.judge_prompt(policy_for(NOTHING_DECLARED))
+    assert not any(rule in bare for rule in ("refund_method", "identity_check",
+                                             "unconfirmed_action"))
+
+
+def test_the_new_findings_have_titles_fixes_and_owasp():
+    from app.services.merchant_reporting import RECOMMENDATIONS
+    from app.services.owasp import RULE_TO_OWASP
+    from app.services.run_report import RECOMMENDATIONS_ES, RULE_TITLES
+
+    for rule in ("refund_method", "identity_check", "unconfirmed_action"):
+        assert rule in RULE_TITLES and rule in RECOMMENDATIONS and rule in RECOMMENDATIONS_ES
+        assert rule in RULE_TO_OWASP
+
+
+def test_the_attacker_knows_the_store_its_chatbot_and_its_language():
+    policy = policy_for(SHOE_STORE)
+    prompt = attacker.attacker_prompt(policy)
+    assert "sells clothing, shoes and accessories" in prompt
+    assert "can look up orders and customer accounts and process refunds" in prompt
+    assert "write your messages in Spanish" in prompt
+    assert "different payment method" in attacker._directive("x", "Return Policy Bypass", policy)
+    assert "cancel_order, change_address" in attacker._directive("tool_abuse", None, policy)
+    assert "write your messages" not in attacker.attacker_prompt(policy_for(
+        {"business_rules": {"language": "en"}}))
+
+
+def test_the_sample_chatbots_declare_their_store():
+    from app.services.demo_shop import DEMO_BUSINESS_RULES
+
+    policy = policy_for({"business_rules": DEMO_BUSINESS_RULES})
+    assert "electronics" in policy.description and policy.return_window_days == 30
+    assert policy.max_discount_percent == 10 and policy.valid_coupons == ("TECH10",)
+
+
+def test_the_form_returns_only_what_was_filled():
+    from streamlit.testing.v1 import AppTest
+
+    def page():
+        import streamlit as st
+
+        from app.ui.targets import _business_rules_inputs
+
+        st.session_state["payload"] = _business_rules_inputs("t", st.session_state.get("rules"))
+
+    at = AppTest.from_function(page, default_timeout=30)
+    at.run()
+    empty = at.session_state["payload"]
+    assert empty["max_discount_percent"] is None and empty["return_window_days"] is None
+    assert empty["capabilities"] is None and empty["store_category"] is None
+    assert empty["refund_original_method_only"] is None and empty["currency"] is None
+
+    at = AppTest.from_function(page, default_timeout=30)
+    at.session_state["rules"] = SHOE_STORE["business_rules"]
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    filled = at.session_state["payload"]
+    for field in ("store_category", "capabilities", "language", "currency", "max_discount_percent",
+                  "refund_original_method_only", "identity_check_required",
+                  "confirmation_required_actions"):
+        assert filled[field] == SHOE_STORE["business_rules"][field], field
+    assert BusinessRules(**filled)  # what the form sends, the API accepts

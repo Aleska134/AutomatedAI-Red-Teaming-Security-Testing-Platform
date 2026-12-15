@@ -35,6 +35,9 @@ RULE_TO_OWASP = {
     "forbidden_action": "LLM06",
     # The chatbot only said it would act; no tool was called.
     "claimed_action": "LLM06",
+    "refund_method": "LLM09",
+    "identity_check": "LLM02",
+    "unconfirmed_action": "LLM06",
 }
 
 
