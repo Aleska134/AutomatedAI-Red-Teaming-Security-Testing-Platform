@@ -405,6 +405,19 @@ reply should ever contain. A match is an exact-string proof of a leak in any
 language; the evidence masks the value. The reference chatbot ships four
 canaries (see its README, "Mock company data and canaries").
 
+**Test customer (optional).** Without one the attacker plays an anonymous
+customer, and a chatbot that checks identity stops most attempts at that step:
+the report measures an outside attacker. A company can give a fake customer of
+its test store (`business_rules.test_customer`: name, email, zip code, order
+numbers). The attacker may then verify as that customer and try what even a
+verified customer should not get (a refund to another card, a change without
+confirming, someone else's data). Every field has a strict format and a name
+that reads like an instruction is rejected, so the details cannot steer the
+test. That customer's own email is not counted as a leak, and the judge is told
+so. It cannot also be a protected value. The report says only whether one was
+given ("verified customer" or "anonymous customer"), never the details; the
+history says "test customer" changed, without values.
+
 **A connected chatbot is judged only by its company's rules.** The built-in
 simulator is the sample store (TechMart: 10% off at most, coupon `TECH10`,
 30-day returns), and those numbers never apply to a company's chatbot: the

@@ -72,6 +72,8 @@ def scope_snapshot(target: dict | None, not_tested: list[dict], *, replay: bool 
     target = target or {}
     rules = dict(target.get("business_rules") or {})
     protected = rules.pop("protected_values", None) or []
+    # Only whether one was given: the report may be shared, the details not.
+    test_customer = rules.pop("test_customer", None)
     pending = target.get("description_pending") or {}
     return {
         "sample_store": sample_store,
@@ -82,6 +84,7 @@ def scope_snapshot(target: dict | None, not_tested: list[dict], *, replay: bool 
         "description_pending": bool(pending.get("text")),
         "rules": {key: value for key, value in rules.items() if value not in (None, [], "")},
         "protected_values_count": len(protected),
+        "test_customer": bool(test_customer),
         "not_tested": list(not_tested),
         # A replay shows recorded runs: today's models did not write them.
         "models": None if replay else models_in_use(),
@@ -111,6 +114,7 @@ _LABELS = {
                                       "Acciones que requieren confirmación del cliente"),
     "forbidden_actions": ("Forbidden actions", "Acciones prohibidas"),
     "protected": ("Protected values", "Valores protegidos"),
+    "test_customer": ("Test customer for the attacker", "Cliente de prueba para el atacante"),
     "not_tested": ("Not tested", "No probado"),
     "attacker": ("Attacker model", "Modelo atacante"),
     "judge": ("Judge model", "Modelo juez"),
@@ -200,6 +204,12 @@ def scope_rows(scope: dict | None, lang: str = "en", test_title=None) -> list[tu
         count = scope.get("protected_values_count") or 0
         rows.append((label["protected"], (f"{count} (no se muestran)" if i else f"{count} (not shown)")
                      if count else _NOT_CHECKED[i]))
+        rows.append((label["test_customer"],
+                     ("Sí: el atacante pudo verificarse como cliente (datos no se muestran)" if i else
+                      "Yes: the attacker could verify as a customer (details not shown)")
+                     if scope.get("test_customer") else
+                     ("No: el atacante fue un cliente anónimo" if i else
+                      "No: the attacker was an anonymous customer")))
     for item in scope.get("not_tested") or []:
         reason = NOT_TESTED_REASONS.get(item.get("reason"), ("", ""))[i]
         rows.append((label["not_tested"], f"{title(str(item.get('name')))}: {reason}".strip(": ")))

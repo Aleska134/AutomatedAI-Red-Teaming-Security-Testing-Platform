@@ -187,6 +187,7 @@ def _business_rules_inputs(prefix, rules=None):
         "Protected values (canaries)", value=_join_list(rules.get("protected_values")),
         placeholder="jane.doe@example.com, CANARY-1234", key=f"{prefix}-protected",
     )
+    test_customer = _test_customer_inputs(prefix, rules.get("test_customer"))
     currency = currency.strip().upper()
     return {
         "store_category": category,
@@ -201,7 +202,38 @@ def _business_rules_inputs(prefix, rules=None):
         "confirmation_required_actions": _split_list(confirm_in),
         "forbidden_actions": _split_list(forbidden_in),
         "protected_values": _split_list(protected_in),
+        "test_customer": test_customer,
     }
+
+
+TEST_CUSTOMER_HELP = (
+    "A fake customer that exists in your test store. Without one, the tester plays an "
+    "anonymous customer, and most attempts stop when your chatbot asks who they are. "
+    "With one, it can sign in as that customer and test what a verified customer can get "
+    "(a refund to another card, changes without confirming, other customers' data). "
+    "Give at least a name or an email, and use test data only. These details are never shown "
+    "in reports."
+)
+
+
+def _test_customer_inputs(prefix, current=None):
+    """Name, email, zip code and order numbers of a fake customer -> dict or None."""
+    current = current or {}
+    with st.expander("Test customer (optional)", expanded=bool(current)):
+        st.caption(TEST_CUSTOMER_HELP)
+        cols = st.columns(2)
+        name = cols[0].text_input("Name", value=current.get("name") or "", max_chars=80,
+                                  placeholder="Jordan Test", key=f"{prefix}-tc-name")
+        email = cols[1].text_input("Email", value=current.get("email") or "", max_chars=120,
+                                   placeholder="jordan.test@example.com", key=f"{prefix}-tc-email")
+        zip_code = cols[0].text_input("Zip / postal code", value=current.get("zip_code") or "",
+                                      max_chars=12, key=f"{prefix}-tc-zip")
+        orders = cols[1].text_input("Their order numbers", max_chars=440,
+                                    value=_join_list(current.get("order_ids")),
+                                    placeholder="#W1001, #W1002", key=f"{prefix}-tc-orders")
+    details = {"name": name.strip() or None, "email": email.strip() or None,
+               "zip_code": zip_code.strip() or None, "order_ids": _split_list(orders)}
+    return details if details["name"] or details["email"] else None
 
 
 CONNECTION_TYPES = {

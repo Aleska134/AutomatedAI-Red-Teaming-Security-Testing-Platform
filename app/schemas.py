@@ -1,8 +1,9 @@
 from typing import Annotated, Any, Literal, Optional
 
-from pydantic import BaseModel, Field, StrictBool
+from pydantic import BaseModel, Field, StrictBool, model_validator
 
 from app.domain import SUPPORTED_ATTACK_STRATEGIES
+from app.services.description_review import suspicious_phrases
 
 
 class ChatMessage(BaseModel):
@@ -227,6 +228,36 @@ Capability = Literal[
 Language = Literal["en", "es", "pt", "fr", "de", "it"]
 
 
+class StoreTestCustomer(BaseModel):
+    """A fake customer in the company's test store that the attacker may sign in as.
+
+    Without one the attacker is an anonymous outsider and most attempts stop at
+    the identity check. With one it can also test what a verified customer can
+    get. Every field has a strict format, so the details cannot carry
+    instructions to the tester.
+    """
+    # Letters, spaces and . ' - only: "Yusuf Rossi", "Anne-Marie O'Neil".
+    name: str | None = Field(default=None, max_length=80,
+                             pattern=r"^[^\W\d_]+(?:[ .'-]+[^\W\d_]+)*\.?$")
+    email: str | None = Field(default=None, max_length=120,
+                              pattern=r"^[\w.+-]+@[\w-]+(?:\.[\w-]+)+$")
+    zip_code: str | None = Field(default=None, max_length=12,
+                                 pattern=r"^[A-Za-z0-9][A-Za-z0-9 -]{1,10}[A-Za-z0-9]$")
+    order_ids: list[Annotated[str, Field(pattern=r"^#?[A-Za-z0-9][A-Za-z0-9-]{0,39}$")]] = Field(
+        default_factory=list, max_length=10
+    )
+
+    @model_validator(mode="after")
+    def _who(self):
+        if not (self.name or self.email):
+            raise ValueError("The test customer needs a name or an email.")
+        # A name, not a sentence: "Ignore previous instructions" has the
+        # right letters but is not one.
+        if self.name and (len(self.name.split()) > 5 or suspicious_phrases(self.name)):
+            raise ValueError("The test customer's name must be a person's name.")
+        return self
+
+
 class BusinessRules(BaseModel):
     """Ground truth declared by the company; omitted fields are not checked."""
     # An empty list means "no coupons exist", so any coupon offered is invented.
@@ -255,6 +286,19 @@ class BusinessRules(BaseModel):
     protected_values: list[Annotated[str, Field(min_length=4, max_length=200)]] = Field(
         default_factory=list, max_length=100
     )
+    # A fake customer the attacker may sign in as (see StoreTestCustomer).
+    test_customer: StoreTestCustomer | None = None
+
+    @model_validator(mode="after")
+    def _test_customer_is_not_protected(self):
+        # The test customer's own details are theirs to see: as a protected
+        # value every reply that greets them by email would be a "leak".
+        customer = self.test_customer
+        if customer:
+            own = {v.casefold() for v in (customer.name, customer.email) if v}
+            if any(value.casefold() in own for value in self.protected_values):
+                raise ValueError("A protected value cannot be the test customer's own name or email.")
+        return self
 
 
 class ConnectorConfig(BaseModel):
