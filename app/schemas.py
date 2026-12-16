@@ -280,6 +280,9 @@ class TargetCreateRequest(BaseModel):
     auth_token: str | None = Field(default=None, max_length=2_000)
     business_rules: BusinessRules | None = None
     connector: ConnectorConfig | None = None
+    # What the chatbot does, in the company's words. It waits for the admin's
+    # approval (first time and every change); an empty text removes it.
+    description: str | None = Field(default=None, max_length=500)
     # The company must state it owns this chatbot or may test it; the platform
     # records who confirmed it and when.
     authorization_confirmed: StrictBool = False
@@ -297,7 +300,10 @@ class TargetUpdateRequest(BaseModel):
     clear_auth_token: bool = False
     business_rules: BusinessRules | None = None
     connector: ConnectorConfig | None = None
-    # Lets older targets (saved before authorization was recorded) be confirmed.
+    # What the chatbot does, in the company's words. It waits for the admin's
+    # approval (first time and every change); an empty text removes it.
+    description: str | None = Field(default=None, max_length=500)
+    # Confirms an older target, or a new address (which clears the old confirmation).
     authorization_confirmed: StrictBool = False
 
 
@@ -312,6 +318,34 @@ class TargetView(BaseModel):
     created_at: str
     authorization_confirmed_at: str | None = None
     authorization_confirmed_by: str | None = None
+    # The approved description (the only one tests use), and any change
+    # waiting for approval or rejected by the admin.
+    description: str | None = None
+    description_approved_at: str | None = None
+    description_pending: dict[str, Any] | None = None
+    description_rejected: dict[str, Any] | None = None
+
+
+class TargetHistoryEntry(BaseModel):
+    at: str
+    by: str | None = None
+    change: str
+    detail: str = ""
+
+
+class AdminTargetView(TargetView):
+    """A target as the admin sees it: with who approved and its history."""
+    company_name: str | None = None
+    description_approved_by: str | None = None
+    suspicious_phrases: list[str] = Field(default_factory=list)
+    history: list[TargetHistoryEntry] = Field(default_factory=list)
+
+
+class DescriptionReview(BaseModel):
+    # The text the admin read; refused if the company changed it meanwhile.
+    text: str = Field(min_length=1, max_length=500)
+    approve: StrictBool
+    note: str | None = Field(default=None, max_length=500)
 
 
 class WakeResponse(BaseModel):

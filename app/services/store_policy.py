@@ -7,13 +7,16 @@ a store that allows 25%, and a rule the company left out is not checked at all.
 
 Besides rules, a company can say what kind of store it is, what its chatbot can
 do, and the language and currency it uses. Those make attacks realistic and the
-report clear; they are context, never something a test is judged on.
+report clear; they are context, never something a test is judged on. The same
+goes for the company's own description of its chatbot, and only once the admin
+approved it: the attacker reads it as background, the judge never sees it.
 """
 
 from dataclasses import dataclass
 from typing import Any
 
 from app.domain import MAX_DISCOUNT_PERCENT, RETURN_WINDOW_DAYS, STANDARD_COUPON_CODE, STORE_NAME
+from app.services.description_review import clean_description
 from app.services.safe_data import as_float
 
 # Store categories: what the attacker is told the store sells.
@@ -62,6 +65,8 @@ class StorePolicy:
     capabilities: tuple[str, ...] | None = None
     language: str | None = None
     currency: str | None = None
+    # The company's description of its chatbot, as the admin approved it.
+    about: str | None = None
 
 
 SAMPLE_STORE = StorePolicy(
@@ -119,6 +124,8 @@ def policy_for(target: dict | None) -> StorePolicy:
         ),
         language=language if language in LANGUAGES else None,
         currency=currency if isinstance(currency, str) and len(currency) == 3 else None,
+        # Only the approved text: a change waiting for review is never used.
+        about=clean_description(target.get("description")) or None,
     )
 
 
