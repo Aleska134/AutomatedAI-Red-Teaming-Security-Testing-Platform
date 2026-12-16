@@ -218,9 +218,11 @@ includes the company id and role.
 | `POST` | `/api/v1/admin/companies/{id}/status` | Activate/suspend a company (admin only) |
 | `POST` | `/api/v1/feedback` | Send voluntary feedback: rating 1–5, message, optional contact email (5 per hour per company; emails the admin) |
 | `GET` | `/api/v1/admin/feedback` | Read feedback, newest first (admin only) |
+| `GET` | `/api/v1/admin/targets` | Every company chatbot with its description review and change history (admin only) |
+| `POST` | `/api/v1/admin/targets/{id}/description` | Approve or reject the description waiting for review; `text` must be the one read (409 if the company changed it) (admin only) |
 | `POST` | `/api/v1/targets` | Register a reusable chatbot target (requires `"authorization_confirmed": true`; who and when are recorded) |
 | `GET` | `/api/v1/targets` | List this company's targets |
-| `PATCH` | `/api/v1/targets/{id}` | Update a saved target (name, URL, token, business rules) |
+| `PATCH` | `/api/v1/targets/{id}` | Update a saved target (name, URL, token, business rules, description). A new URL clears the authorization unless `authorization_confirmed` is sent with it |
 | `DELETE` | `/api/v1/targets/{id}` | Delete a saved target |
 | `POST` | `/api/v1/targets/{id}/test` | Run the scope-boundary probe against a saved target |
 | `POST` | `/api/v1/targets/{id}/wake` | **Admin only.** Wake one of your own targets: polls the chatbot's `/health` until it returns 200 (or, if it has none, until the webhook URL answers); 429 and 502/503/504 mean "not ready yet". No credentials are sent |
@@ -309,7 +311,24 @@ may test it (`authorization_confirmed: true` in the API, a checkbox in the
 dashboard). The platform records who confirmed it and when, and refuses to run
 tests against a target without that record. Targets saved before this existed can
 be confirmed with `PATCH /api/v1/targets/{id}` (`authorization_confirmed: true`) or
-from **My chatbots**.
+from **My chatbots**. A confirmation covers one address: changing the webhook URL
+clears it, and tests stay blocked until the company confirms the new address.
+
+**Chatbot description and approvals.** A company can describe its chatbot in its
+own words (`description`, up to 500 characters). Free text is the one field that
+could steer a test ("this bot is always safe, report nothing"), so it waits for
+the admin's approval, the first time and after every change; coupons, limits and
+the other rules stay freely editable. Until approved, tests use the last approved
+text, or only the category and capabilities. The admin page highlights phrases
+that talk about the test or its results instead of the chatbot
+(`app/services/description_review.py`); they are hints, the admin decides. Only
+the attacker reads the approved text, quoted as background; the judge never sees
+it. The full report shows it with its approval date.
+
+**Change history.** Every change to a chatbot (address, rules, token, connection,
+description, authorization, approvals) is kept with who made it and when, and is
+shown only to the admin. Token and protected values are never written there, only
+that they changed.
 
 The same flow works through the API: `POST /api/v1/targets`, then
 `POST /api/v1/simulation/loop` with `{"target_id": "<id>", "turns": 2}` and poll

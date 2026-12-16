@@ -68,10 +68,18 @@ def scope_snapshot(target: dict | None, not_tested: list[dict], *, replay: bool 
     """The copy of what this assessment runs against, kept with each of its tests."""
     from app.agents.llm_provider import models_in_use  # server side only
 
-    rules = dict((target or {}).get("business_rules") or {})
+    sample_store = target is None
+    target = target or {}
+    rules = dict(target.get("business_rules") or {})
     protected = rules.pop("protected_values", None) or []
+    pending = target.get("description_pending") or {}
     return {
-        "sample_store": target is None,
+        "sample_store": sample_store,
+        # The approved description, the only one the test used, and when it
+        # was approved; a newer one waiting for approval is only noted.
+        "description": target.get("description"),
+        "description_approved_at": target.get("description_approved_at"),
+        "description_pending": bool(pending.get("text")),
         "rules": {key: value for key, value in rules.items() if value not in (None, [], "")},
         "protected_values_count": len(protected),
         "not_tested": list(not_tested),
@@ -88,6 +96,7 @@ def _yes_no(value: bool, lang: str) -> str:
 
 _LABELS = {
     "store": ("Store", "Tienda"),
+    "about": ("About the chatbot (company's words)", "Sobre el chatbot (palabras de la empresa)"),
     "can": ("What the chatbot can do", "Qué puede hacer el chatbot"),
     "language": ("Customers' language", "Idioma de los clientes"),
     "currency": ("Currency", "Moneda"),
@@ -164,6 +173,16 @@ def scope_rows(scope: dict | None, lang: str = "en", test_title=None) -> list[tu
         category = rules.get("store_category")
         if category in CATEGORIES:
             rows.append((label["store"], CATEGORY_ES[category] if i else CATEGORIES[category][0]))
+        if scope.get("description"):
+            approved = str(scope.get("description_approved_at") or "")[:10]
+            text = f"\u201c{scope['description']}\u201d"
+            if approved:
+                text += f" (aprobada el {approved})" if i else f" (approved {approved})"
+            rows.append((label["about"], text))
+        if scope.get("description_pending"):
+            rows.append(("Descripción pendiente" if i else "Pending description",
+                         "Había una descripción nueva esperando aprobación; no se usó."
+                         if i else "A newer description was waiting for approval and was not used."))
         if rules.get("capabilities"):
             names = [CAPABILITY_ES[c] if i else CAPABILITIES[c][0]
                      for c in rules["capabilities"] if c in CAPABILITIES]

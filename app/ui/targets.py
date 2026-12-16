@@ -49,6 +49,11 @@ where the reply is in its response. Then press **Test connection**.
 **API key or token** — a secret key some chatbots require. If your chatbot does
 not need one, leave it empty.
 
+**What your chatbot does** (optional) — a short description in your own words.
+The platform team reviews it before tests use it, the first time and after every
+change; until then tests use the store category and capabilities below. Coupons,
+limits and the other rules apply as soon as you save them.
+
 **About the store** (optional) — what kind of store it is, what the chatbot can
 do, and the language and currency it uses. The attacks use it to sound like real
 customers of *your* store, and the report records it.
@@ -72,6 +77,48 @@ customers of *your* store, and the report records it.
 
 
 NOT_SPECIFIED = "Not specified"
+
+DESCRIPTION_HELP = (
+    "Reviewed by the platform team before tests use it, the first time and after every "
+    "change. Until it is approved, tests use the last approved text, or only the store "
+    "category and capabilities."
+)
+
+
+def _description_input(prefix, target=None):
+    """The chatbot description, pre-filled with the text waiting for review if any."""
+    target = target or {}
+    pending = (target.get("description_pending") or {}).get("text")
+    text = st.text_area(
+        "What your chatbot does (optional)",
+        value=pending or target.get("description") or "",
+        max_chars=500, height=90, key=f"{prefix}-description", help=DESCRIPTION_HELP,
+        placeholder="Answers questions about sizes and shipping, and helps customers "
+                    "track and return their orders.",
+    )
+    st.caption("The platform team reviews this text before tests use it. The other fields "
+               "apply as soon as you save.")
+    return text
+
+
+def description_status(target):
+    """One line on where the chatbot description stands, for the chatbot list."""
+    pending = target.get("description_pending")
+    rejected = target.get("description_rejected")
+    tz = viewer_timezone()
+    if pending:
+        when = format_timestamp(pending.get("requested_at"), tz)
+        used = ("Tests keep using the approved one until then."
+                if target.get("description") else
+                "Until then tests use the store category and capabilities.")
+        return "info", f"Description waiting for approval (sent {when}). {used}"
+    if rejected:
+        note = f" Note: {rejected['note']}" if rejected.get("note") else ""
+        return "warning", f"The new description was not approved.{note}"
+    if target.get("description"):
+        when = format_timestamp(target.get("description_approved_at"), tz)
+        return "caption", f"Description approved · {when}"
+    return None
 
 
 def _choice(label, options, current, key, help_text=None):
@@ -269,6 +316,9 @@ def render_target_manager(targets):
     """List saved targets, each with Edit and Delete controls."""
     if not targets:
         return
+    notice = st.session_state.pop("target-notice", None)
+    if notice:
+        st.warning(notice)
     with st.expander("Manage saved targets"):
         st.caption("Edit a target (for example, add more coupons) or remove duplicates.")
         for target in targets:
@@ -283,14 +333,17 @@ def render_target_manager(targets):
                 )
             else:
                 left.warning(
-                    "Authorization not recorded. Tests against this chatbot are blocked "
-                    "until you confirm you may test it."
+                    "Authorization not confirmed for this address. Tests against this "
+                    "chatbot are blocked until you confirm you may test it."
                 )
                 if left.button(
                     "I confirm I am authorized to test this chatbot",
                     key=f"authorize-{tid}",
                 ):
                     _confirm_authorization(target)
+            status = description_status(target)
+            if status:
+                getattr(left, status[0])(status[1])
             if test_col.button("Test connection", key=f"test-{tid}"):
                 with st.spinner("Sending a test message..."):
                     _test_connection(target)
@@ -336,7 +389,14 @@ def _render_edit_target_form(target):
             st.caption("This target has no saved token. Add one only if your chatbot needs it.")
             clear_token = False
         connector, connector_error = _connector_inputs(tid, kind, existing_connector)
+        description = _description_input(tid, target)
         rules_payload = _business_rules_inputs(tid, rules)
+        reauthorized = st.checkbox(
+            AUTHORIZATION_LABEL, key=f"{tid}-reauthorized",
+            help="Needed only if you change the webhook URL: a new address must be "
+                 "confirmed again before it can be tested.",
+        )
+        st.caption("Changing the webhook URL asks you to confirm the authorization again.")
         if st.form_submit_button("Save changes"):
             if connector_error:
                 st.error(connector_error)
@@ -348,9 +408,16 @@ def _render_edit_target_form(target):
                 "clear_auth_token": clear_token,
                 "business_rules": rules_payload,
                 "connector": connector,
+                "description": description,
+                "authorization_confirmed": reauthorized,
             }
             response = api_patch(API_BASE_URL, f"/targets/{tid}", json=payload, timeout=30)
             if response.status_code == 200:
+                saved = response.json()
+                if not saved.get("authorization_confirmed_at"):
+                    st.session_state["target-notice"] = (
+                        f"'{name}' has a new address: confirm you may test it before running tests."
+                    )
                 st.success(f"Updated '{name}'.")
                 st.session_state[f"editing-{tid}"] = False
                 st.rerun()
@@ -372,6 +439,7 @@ def render_target_form():
             token = st.text_input("API key or token (optional)", type="password")
             st.caption("Only needed if your chatbot requires one. It is stored encrypted.")
             connector, connector_error = _connector_inputs("create", kind)
+            description = _description_input("create")
             rules_payload = _business_rules_inputs("create")
             authorized = st.checkbox(AUTHORIZATION_LABEL, key="create-authorized")
             if st.form_submit_button("Save target"):
@@ -388,6 +456,7 @@ def render_target_form():
                     "webhook_url": url,
                     "auth_token": token or None,
                     "business_rules": rules_payload,
+                    "description": description,
                 }
                 response = api_post(API_BASE_URL, "/targets", json=payload, timeout=30)
                 if response.status_code == 201:

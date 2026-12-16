@@ -98,6 +98,14 @@ with exact evidence and reports a manager understands.
 
 - [x] **Universal connector:** standard, OpenAI-compatible and custom JSON
       APIs, session-keeping bots, any auth header, and a *Test connection* button.
+- [x] **Any online store:** a company's chatbot is judged by its own rules, never
+      the sample store's; store category, capabilities, language, currency and
+      more rules (return window, refund method, identity check, confirmations);
+      tests the chatbot cannot do are "not tested"; every assessment records the
+      rules it used, shown in the report.
+- [x] **Approvals:** the chatbot's free-text description is used only after the
+      admin approves it (suspicious phrases highlighted); a new address must be
+      authorized again; every change is in a history only the admin sees.
 - [x] Background assessments: start, close the tab, get an email when the
       report is ready, or cancel.
 - [ ] Slack notification as an alternative to email.
@@ -125,9 +133,10 @@ with exact evidence and reports a manager understands.
 
 - [ ] Compliance exports: OWASP LLM Top 10 (done), NIST AI RMF, EU AI Act,
       ISO/IEC 42001.
-- [ ] Reproducibility: store attacker and judge model and version per run.
+- [x] Reproducibility: attacker and judge model and platform version stored per run.
 - [ ] "Not an issue" feedback on findings that tunes severity and the judge.
-- [ ] Teams and roles, SSO (Google, Microsoft), audit log.
+- [ ] Teams and roles, SSO (Google, Microsoft), audit log (each chatbot's change
+      history is done).
 - [ ] Cost controls: token budget per assessment, model choice, bring your own key.
 - [ ] Privacy: see [PRIVACY.md](PRIVACY.md). Data export, account deletion and
       PII masking in reports are done; policy pages, DPA and run retention come next.

@@ -1,8 +1,10 @@
 """Authentication, admin, and target-onboarding endpoints."""
 
+import os
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
-from app.auth.config import IS_DEVELOPMENT
+from app.auth.config import ADMIN_EMAIL, IS_DEVELOPMENT
 from app.auth.dependencies import (
     get_current_principal,
     require_active_company,
@@ -18,12 +20,14 @@ from app.auth.rate_limit import (
 )
 from app.auth.security import create_access_token, verify_password
 from app.schemas import (
+    AdminTargetView,
     AuthResponse,
     ChangePasswordRequest,
     CompanyStatusUpdate,
     CompanyView,
     DeleteAccountRequest,
     DemoStatus,
+    DescriptionReview,
     FeedbackRequest,
     FeedbackView,
     ForgotPasswordRequest,
@@ -38,7 +42,7 @@ from app.schemas import (
     WakeResponse,
     WebhookTestResponse,
 )
-from app.services import connectors, demo
+from app.services import connectors, demo, notify
 from app.services.accounts import (
     AccountError,
     AuthenticationError,
@@ -56,13 +60,17 @@ from app.services.accounts import (
     reset_password_with_token,
     set_company_status,
 )
+from app.services.description_review import suspicious_phrases
 from app.services.feedback import FeedbackError, list_feedback, notify_admin, submit_feedback
 from app.services.security_evaluation import evaluate_webhook_metadata
 from app.services.targets import (
+    TargetError,
     create_target,
     delete_target,
     get_target,
+    list_all_targets,
     list_targets,
+    review_description,
     update_target,
 )
 from app.services.webhook_adapter import (
@@ -261,6 +269,52 @@ def admin_update_company_status(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
 
 
+@router.get("/admin/targets", response_model=list[AdminTargetView])
+def admin_list_targets(_: dict = Depends(require_admin)):
+    """Every company chatbot: descriptions waiting for approval and history."""
+    names = {c["company_id"]: c["name"] for c in list_companies()}
+    targets = []
+    for target in list_all_targets():
+        if target["company_id"] not in names:
+            continue  # demo sandboxes
+        pending = (target.get("description_pending") or {}).get("text") or ""
+        targets.append({**target, "company_name": names[target["company_id"]],
+                        "suspicious_phrases": suspicious_phrases(pending)})
+    return targets
+
+
+@router.post("/admin/targets/{target_id}/description", response_model=TargetView)
+def admin_review_description(
+    target_id: str,
+    payload: DescriptionReview,
+    principal: dict = Depends(require_admin),
+):
+    """Approve or reject the description a company wrote for its chatbot."""
+    try:
+        reviewed = review_description(
+            target_id, text=payload.text, approve=payload.approve,
+            admin=principal["user"]["email"], note=payload.note,
+        )
+    except TargetError as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    if reviewed is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target not found.")
+    return reviewed
+
+
+def _description_waiting(target: dict) -> None:
+    """Tell the admin a description waits for review (no text in the email)."""
+    if not ADMIN_EMAIL or not target.get("description_pending"):
+        return
+    url = os.getenv("APP_URL", "").rstrip("/")
+    notify.send_email(
+        ADMIN_EMAIL, "A chatbot description is waiting for approval",
+        "A company wrote or changed the description of its chatbot. Tests keep using "
+        "the last approved one until you review it."
+        + (f"\n\nReview it in Admin: {url}/admin" if url else ""),
+    )
+
+
 @router.get("/admin/feedback", response_model=list[FeedbackView])
 def admin_list_feedback(_: dict = Depends(require_admin)):
     return list_feedback()
@@ -300,6 +354,7 @@ def _validated_connector(config) -> dict | None:
 @router.post("/targets", response_model=TargetView, status_code=status.HTTP_201_CREATED)
 def create_company_target(
     payload: TargetCreateRequest,
+    background_tasks: BackgroundTasks,
     principal: dict = Depends(require_own_chatbots),
 ):
     if not payload.authorization_confirmed:
@@ -312,7 +367,7 @@ def create_company_target(
     except WebhookAdapterError as error:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
     connector = _validated_connector(payload.connector)
-    return create_target(
+    created = create_target(
         connector=connector,
         company_id=principal["company"]["company_id"],
         name=payload.name,
@@ -322,7 +377,10 @@ def create_company_target(
             payload.business_rules.model_dump() if payload.business_rules else None
         ),
         authorized_by=principal["user"]["email"],
+        description=payload.description,
     )
+    background_tasks.add_task(_description_waiting, created)
+    return created
 
 
 @router.get("/targets", response_model=list[TargetView])
@@ -334,11 +392,13 @@ def list_company_targets(principal: dict = Depends(require_active_company)):
 def update_company_target(
     target_id: str,
     payload: TargetUpdateRequest,
+    background_tasks: BackgroundTasks,
     principal: dict = Depends(require_own_chatbots),
 ):
     """Update a saved target in place. Scoped to the company (a tenant can only
     edit its own targets). Omitted fields are left unchanged; an empty
-    auth_token keeps the stored one."""
+    auth_token keeps the stored one. A new address must be confirmed again;
+    a new description waits for the admin's approval."""
     if payload.webhook_url is not None:
         try:
             validate_webhook_url(payload.webhook_url)
@@ -347,6 +407,7 @@ def update_company_target(
                 status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)
             ) from error
     connector = _validated_connector(payload.connector)
+    before = get_target(principal["company"]["company_id"], target_id) or {}
     updated = update_target(
         principal["company"]["company_id"],
         target_id,
@@ -361,11 +422,18 @@ def update_company_target(
         authorized_by=(
             principal["user"]["email"] if payload.authorization_confirmed else None
         ),
+        description=payload.description,
+        changed_by=principal["user"]["email"],
     )
     if updated is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Target not found."
         )
+    if updated.get("description_pending") and (
+        updated["description_pending"].get("text")
+        != (before.get("description_pending") or {}).get("text")
+    ):
+        background_tasks.add_task(_description_waiting, updated)
     return updated
 
 

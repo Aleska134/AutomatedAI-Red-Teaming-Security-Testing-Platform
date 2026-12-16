@@ -437,8 +437,12 @@ def _render_your_data(api_base_url: str) -> None:
 
 
 def render_admin_panel(api_base_url: str) -> None:
-    """Admin-only view: list companies and activate/suspend them, then feedback."""
+    """Admin-only view: companies, chatbot descriptions to approve and each
+    chatbot's history, then feedback."""
+    from app.ui import admin_chatbots  # imports this module
+
     _render_companies(api_base_url)
+    admin_chatbots.render(api_base_url)
     render_admin_feedback(api_base_url)
 
 

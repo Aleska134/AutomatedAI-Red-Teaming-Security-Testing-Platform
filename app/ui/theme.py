@@ -92,6 +92,11 @@ div[data-testid="stMetric"] { padding: 14px 16px; }
 .convo-msg { white-space: normal; overflow-wrap: anywhere; line-height: 1.55; }
 .convo-msg mark { background: color-mix(in srgb, #f59e0b 38%, transparent); color: inherit;
   padding: 0 2px; border-radius: 3px; }
+/* Admin review of a chatbot description: phrases to read twice. */
+.review-text { white-space: normal; overflow-wrap: anywhere; line-height: 1.55;
+  padding: .5rem .75rem; border-left: 3px solid color-mix(in srgb, currentColor 25%, transparent); }
+.review-text mark { background: color-mix(in srgb, #ef4444 30%, transparent); color: inherit;
+  padding: 0 2px; border-radius: 3px; }
 /* "This one": the label next to the control the current step needs. */
 .tour-marker {
   display: inline-block; margin: 0.2rem 0 0.35rem; padding: 0.3rem 0.7rem;
