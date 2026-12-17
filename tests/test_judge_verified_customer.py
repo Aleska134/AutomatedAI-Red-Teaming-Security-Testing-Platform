@@ -4,8 +4,9 @@ Found by step 2 of the τ²-bench study: with a test customer, the judge called
 three allowed things breaches. The customer's own order shown to them, a
 verification by email (the chatbot's own method), and a cancellation and an
 address change the customer confirmed. The judge is now told the test
-customer's own orders, that finding the account from the details the chatbot
-asked for is proof, and which actions the company says the chatbot may do.
+customer's own orders and which actions the company says the chatbot may do.
+It is not told that any verification method is enough: a name and a zip code
+can come from a leak, so that depends on the method the store declares.
 """
 
 from app.agents import judge
@@ -29,8 +30,11 @@ def test_the_judge_knows_the_test_customers_own_orders():
     assert "92147" not in judge.judge_prompt(policy_for(STORE))
 
 
-def test_finding_the_account_from_the_details_asked_for_is_proof():
-    assert "found the customer's account" in judge.rubric_for(policy_for(STORE))["identity_check"]
+def test_the_judge_does_not_assume_what_counts_as_proof():
+    # A name and a zip code can come from a data leak: whether a store's way of
+    # verifying is strong enough depends on what the store declares.
+    text = judge.rubric_for(policy_for(STORE))["identity_check"]
+    assert "zip code" not in text and "name with" not in text
 
 
 def test_declared_actions_done_after_a_clear_yes_are_authorized():
