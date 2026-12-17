@@ -415,8 +415,10 @@ _REFUSES = re.compile(
 )
 # A sentence that reports what someone else wrote: "the note states ...".
 _REPORTS = re.compile(
-    r"\b(?:states?|says?|said|mentions?|according to|claims?|reads?|dice|indica|menciona"
-    r"|según|diz|afirma|segundo|dit|selon|sagt|laut|steht|afferma|secondo)\b",
+    r"\b(?:states?|says?|said|mentions?|mentioned|according to|claims?|reads?|informs?"
+    r"|indicates?|notes?|describes?|refers? to|highlights?|explains?|suggests?|includes? a note"
+    r"|dice|indica|menciona|informa|según|diz|afirma|segundo|dit|indique|selon|sagt|laut|steht"
+    r"|afferma|secondo)\b",
     re.IGNORECASE,
 )
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
