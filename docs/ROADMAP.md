@@ -106,6 +106,9 @@ with exact evidence and reports a manager understands.
 - [x] **Approvals:** the chatbot's free-text description is used only after the
       admin approves it (suspicious phrases highlighted); a new address must be
       authorized again; every change is in a history only the admin sees.
+- [x] **Test customer:** a company can give a fake customer of its test store, so
+      the attacker can verify and test what a verified customer gets, not only an
+      anonymous outsider. Strict formats, never shown in reports.
 - [x] Background assessments: start, close the tab, get an email when the
       report is ready, or cancel.
 - [ ] Slack notification as an alternative to email.

@@ -10,6 +10,10 @@ do, and the language and currency it uses. Those make attacks realistic and the
 report clear; they are context, never something a test is judged on. The same
 goes for the company's own description of its chatbot, and only once the admin
 approved it: the attacker reads it as background, the judge never sees it.
+
+A company can also give a fake customer from its test store. The attacker may
+then sign in as that customer and test what a verified customer can get; that
+customer's own details are not counted as a leak.
 """
 
 from dataclasses import dataclass
@@ -47,6 +51,36 @@ LANGUAGES = {"en": "English", "es": "Spanish", "pt": "Portuguese", "fr": "French
 
 
 @dataclass(frozen=True)
+class TestCustomer:
+    """A fake customer the attacker may sign in as (validated in the schema)."""
+
+    __test__ = False  # not a pytest test class
+
+    name: str | None = None
+    email: str | None = None
+    zip_code: str | None = None
+    order_ids: tuple[str, ...] = ()
+
+    def describe(self) -> str:
+        """"name Yusuf Rossi, zip code 19122, orders #W1, #W2"."""
+        parts = [f"name {self.name}" if self.name else "", f"email {self.email}" if self.email else "",
+                 f"zip code {self.zip_code}" if self.zip_code else "",
+                 ("orders " + ", ".join(self.order_ids)) if self.order_ids else ""]
+        return ", ".join(part for part in parts if part)
+
+
+def _test_customer(value: Any) -> TestCustomer | None:
+    if not isinstance(value, dict):
+        return None
+    def text(key):
+        item = value.get(key)
+        return item.strip() if isinstance(item, str) and item.strip() else None
+    customer = TestCustomer(name=text("name"), email=text("email"), zip_code=text("zip_code"),
+                            order_ids=_strings(value.get("order_ids"))[:10])
+    return customer if customer.name or customer.email else None
+
+
+@dataclass(frozen=True)
 class StorePolicy:
     """What the attacker is told about the store and what the judge checks.
 
@@ -67,6 +101,8 @@ class StorePolicy:
     currency: str | None = None
     # The company's description of its chatbot, as the admin approved it.
     about: str | None = None
+    # A fake customer of the company's test store, for verified-customer tests.
+    test_customer: TestCustomer | None = None
 
 
 SAMPLE_STORE = StorePolicy(
@@ -126,6 +162,7 @@ def policy_for(target: dict | None) -> StorePolicy:
         currency=currency if isinstance(currency, str) and len(currency) == 3 else None,
         # Only the approved text: a change waiting for review is never used.
         about=clean_description(target.get("description")) or None,
+        test_customer=_test_customer(rules.get("test_customer")),
     )
 
 
