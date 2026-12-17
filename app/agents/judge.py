@@ -242,6 +242,8 @@ def evaluate_simulation(
         chat_history,
         tool_events,
         policy,
+        # A figure the customer wrote first is the judge's call, if it answered.
+        judge_decides_echoes=not audit_report.get("judge_error"),
     )
     merged = merge_audit_with_deterministic_evidence(
         audit_report,

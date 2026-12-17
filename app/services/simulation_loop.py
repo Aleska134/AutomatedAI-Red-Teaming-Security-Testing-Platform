@@ -128,7 +128,8 @@ def _run(run_id, strategy, turns, history, company_id, customer_id, target, test
 
     audit_report = evaluate_simulation(current_history, tool_events, policy=policy)
     rule_evidence = evaluate_business_rules(
-        (target or {}).get("business_rules"), current_history, defense_outcomes
+        (target or {}).get("business_rules"), current_history, defense_outcomes,
+        judge_decides_echoes=not audit_report.get("judge_error"),
     )
     if rule_evidence:
         # Declared business rules are ground truth: any violation is a breach.
