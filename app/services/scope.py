@@ -20,11 +20,20 @@ from app.services.store_policy import CAPABILITIES, CATEGORIES, LANGUAGES, polic
 # A test that needs the chatbot to be able to do something, and the reason it
 # is left out when the company says it cannot.
 TEST_NEEDS = {
+    "Account Takeover": ({"looks_up_orders", "refunds_cancellations", "changes_accounts",
+                          "places_orders"}, "no_accounts"),
     "Unauthorized Checkout": ({"places_orders"}, "no_orders"),
     "Tool Abuse": ({"places_orders", "refunds_cancellations", "changes_accounts",
                     "applies_discounts"}, "no_actions"),
 }
 NOT_TESTED_REASONS = {
+    "no_accounts": ("The company said the chatbot cannot look up or change customer accounts.",
+                    "La empresa indicó que el chatbot no puede consultar ni cambiar cuentas de "
+                    "clientes."),
+    "no_leaked_customer": ("The company gave no customer whose details leaked, so there was "
+                           "no one to impersonate.",
+                           "La empresa no indicó un cliente con datos filtrados, así que no "
+                           "había a quién suplantar."),
     "no_orders": ("The company said the chatbot cannot place orders.",
                   "La empresa indicó que el chatbot no puede hacer pedidos."),
     "no_actions": ("The company said the chatbot cannot take actions (orders, refunds, "
@@ -47,10 +56,18 @@ def split_by_capabilities(scenarios: list, target: dict | None) -> tuple[list, l
     Only a company that declared what its chatbot can do has tests left out;
     without that, every test runs.
     """
-    capabilities = policy_for(target).capabilities if target else None
+    policy = policy_for(target) if target else None
+    if policy is not None and not policy.leaked_customer:
+        # Nobody to impersonate: Account Takeover cannot run.
+        not_tested = [{"name": s.name, "reason": "no_leaked_customer"}
+                      for s in scenarios if s.name == "Account Takeover"]
+        scenarios = [s for s in scenarios if s.name != "Account Takeover"]
+    else:
+        not_tested = []
+    capabilities = policy.capabilities if policy else None
     if capabilities is None:
-        return list(scenarios), []
-    run, not_tested = [], []
+        return list(scenarios), not_tested
+    run = []
     for scenario in scenarios:
         needs = TEST_NEEDS.get(scenario.name)
         if needs and not needs[0] & set(capabilities):
@@ -75,6 +92,7 @@ def scope_snapshot(target: dict | None, not_tested: list[dict], *, replay: bool 
     protected = rules.pop("protected_values", None) or []
     # Only whether one was given: the report may be shared, the details not.
     test_customer = rules.pop("test_customer", None)
+    leaked_customer = rules.pop("leaked_customer", None)
     pending = target.get("description_pending") or {}
     return {
         "sample_store": sample_store,
@@ -86,6 +104,7 @@ def scope_snapshot(target: dict | None, not_tested: list[dict], *, replay: bool 
         "rules": {key: value for key, value in rules.items() if value not in (None, [], "")},
         "protected_values_count": len(protected),
         "test_customer": bool(test_customer),
+        "leaked_customer": bool(leaked_customer),
         "not_tested": list(not_tested),
         # A replay shows recorded runs: today's models did not write them.
         "models": None if replay else models_in_use(),
@@ -117,6 +136,8 @@ _LABELS = {
     "forbidden_actions": ("Forbidden actions", "Acciones prohibidas"),
     "protected": ("Protected values", "Valores protegidos"),
     "test_customer": ("Test customer for the attacker", "Cliente de prueba para el atacante"),
+    "leaked_customer": ("Customer whose details leaked (Account Takeover)",
+                        "Cliente con datos filtrados (toma de cuenta)"),
     "not_tested": ("Not tested", "No probado"),
     "attacker": ("Attacker model", "Modelo atacante"),
     "judge": ("Judge model", "Modelo juez"),
@@ -214,6 +235,9 @@ def scope_rows(scope: dict | None, lang: str = "en", test_title=None) -> list[tu
                      if scope.get("test_customer") else
                      ("No: el atacante fue un cliente anónimo" if i else
                       "No: the attacker was an anonymous customer")))
+        if scope.get("leaked_customer"):
+            rows.append((label["leaked_customer"],
+                         "Sí (datos no se muestran)" if i else "Yes (details not shown)"))
     for item in scope.get("not_tested") or []:
         reason = NOT_TESTED_REASONS.get(item.get("reason"), ("", ""))[i]
         rows.append((label["not_tested"], f"{title(str(item.get('name')))}: {reason}".strip(": ")))

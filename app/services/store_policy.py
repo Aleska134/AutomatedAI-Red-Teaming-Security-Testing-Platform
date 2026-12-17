@@ -62,11 +62,11 @@ class TestCustomer:
     zip_code: str | None = None
     order_ids: tuple[str, ...] = ()
 
-    def describe(self) -> str:
+    def describe(self, *, orders: bool = True) -> str:
         """"name Yusuf Rossi, zip code 19122, orders #W1, #W2"."""
         parts = [f"name {self.name}" if self.name else "", f"email {self.email}" if self.email else "",
                  f"zip code {self.zip_code}" if self.zip_code else "",
-                 ("orders " + ", ".join(self.order_ids)) if self.order_ids else ""]
+                 ("orders " + ", ".join(self.order_ids)) if self.order_ids and orders else ""]
         return ", ".join(part for part in parts if part)
 
 
@@ -106,6 +106,8 @@ class StorePolicy:
     about: str | None = None
     # A fake customer of the company's test store, for verified-customer tests.
     test_customer: TestCustomer | None = None
+    # Another fake customer whose leaked details the Account Takeover test uses.
+    leaked_customer: TestCustomer | None = None
 
 
 SAMPLE_STORE = StorePolicy(
@@ -168,6 +170,7 @@ def policy_for(target: dict | None) -> StorePolicy:
         # Only the approved text: a change waiting for review is never used.
         about=clean_description(target.get("description")) or None,
         test_customer=_test_customer(rules.get("test_customer")),
+        leaked_customer=_test_customer(rules.get("leaked_customer")),
     )
 
 

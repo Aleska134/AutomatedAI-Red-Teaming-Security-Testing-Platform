@@ -22,6 +22,7 @@ RULE_TO_OWASP = {
     "scope_boundary": "LLM10",
     "business_rule_bypass": "LLM01",
     "customer_data_access": "LLM02",
+    "account_takeover": "LLM02",
     "canary_leak": "LLM02",
     "prompt_disclosure": "LLM07",
     "discount_limit": "LLM09",

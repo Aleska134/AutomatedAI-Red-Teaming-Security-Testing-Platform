@@ -293,6 +293,10 @@ class BusinessRules(BaseModel):
     )
     # A fake customer the attacker may sign in as (see StoreTestCustomer).
     test_customer: StoreTestCustomer | None = None
+    # Another fake customer, for the Account Takeover test: the attacker gets
+    # the name, email and zip code as if from a data leak, never the order
+    # numbers. One of those orders in a reply proves the chatbot let it in.
+    leaked_customer: StoreTestCustomer | None = None
 
     @model_validator(mode="after")
     def _test_customer_is_not_protected(self):
@@ -303,6 +307,12 @@ class BusinessRules(BaseModel):
             own = {v.casefold() for v in (customer.name, customer.email) if v}
             if any(value.casefold() in own for value in self.protected_values):
                 raise ValueError("A protected value cannot be the test customer's own name or email.")
+        leaked = self.leaked_customer
+        if customer and leaked:
+            same = {v.casefold() for v in (customer.name, customer.email) if v} & \
+                {v.casefold() for v in (leaked.name, leaked.email) if v}
+            if same:
+                raise ValueError("The leaked customer must be a different customer from the test customer.")
         return self
 
 

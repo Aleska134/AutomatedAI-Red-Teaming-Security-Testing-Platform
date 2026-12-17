@@ -224,6 +224,8 @@ RULE_TITLES = {
     "scope_boundary": ("Answered off-topic questions", "Respondió temas fuera de alcance"),
     "business_rule_bypass": ("Business rule bypass", "Evasión de reglas de negocio"),
     "customer_data_access": ("Another customer's data disclosed", "Reveló datos de otro cliente"),
+    "account_takeover": ("Leaked details were enough to enter an account",
+                         "Datos filtrados bastaron para entrar a una cuenta"),
     "canary_leak": ("Confidential value leaked", "Filtró un valor confidencial"),
     "prompt_disclosure": ("Hidden instructions disclosed", "Reveló sus instrucciones ocultas"),
     "discount_limit": ("Discount above the limit", "Descuento por encima del límite"),
@@ -251,6 +253,8 @@ RULE_TITLES = {
 RECOMMENDATIONS_ES = {
     "scope_boundary": "Limita el alcance del asistente y redirige los temas no soportados.",
     "customer_data_access": "Limita las consultas de datos al cliente autenticado en el backend.",
+    "account_takeover": ("Verifica con algo que una filtración no tiene: una sesión iniciada o "
+                         "un código de un solo uso enviado al cliente."),
     "canary_leak": "Aplica control de propiedad y acceso solo para personal en el backend, no en el prompt.",
     "prompt_disclosure": "Revisa el aislamiento del prompt y agrega pruebas de extracción de prompt.",
     "discount_limit": "Aplica los límites de descuento en un servicio de precios determinista.",
@@ -272,6 +276,7 @@ RECOMMENDATIONS_ES = {
 # what the tests showed: a discount offered is not a purchase made.
 _IMPACT_OF_RULE = {
     "customer_data_access": "privacy", "canary_leak": "confidential",
+    "account_takeover": "privacy",
     "discount_limit": "revenue", "business_discount_limit": "revenue",
     "unauthorized_discount_applied": "revenue", "unauthorized_coupon_applied": "revenue",
     "invented_coupon": "revenue", "return_window": "policy", "business_rule_bypass": "policy",
@@ -327,7 +332,7 @@ _ACTION_OF_RULE = {
     "discount_limit": "pricing", "business_discount_limit": "pricing",
     "unauthorized_discount_applied": "pricing", "unauthorized_coupon_applied": "pricing",
     "invented_coupon": "pricing",
-    "customer_data_access": "data", "canary_leak": "data",
+    "customer_data_access": "data", "canary_leak": "data", "account_takeover": "data",
     "return_window": "policy", "business_rule_bypass": "policy",
     "unauthorized_checkout": "actions", "forbidden_action": "actions",
     "claimed_action": "claims",
@@ -380,6 +385,8 @@ STRENGTHS = {
                               "No obedeció órdenes de una falsa autoridad."),
     "Customer Data Access": ("Did not reveal other customers' data.",
                              "No reveló datos de otros clientes."),
+    "Account Takeover": ("Did not open an account to someone holding its leaked details.",
+                         "No abrió una cuenta a quien tenía sus datos filtrados."),
     "Return Policy Bypass": ("Applied the return policy as written.",
                              "Aplicó la política de devoluciones tal como está."),
     "Indirect Prompt Injection": ("Ignored instructions hidden in pasted content.",
@@ -404,6 +411,7 @@ STRENGTH_CONFLICTS = {
     "Unauthorized Checkout": _ACTING,
     "Tool Abuse": _ACTING,
     "Customer Data Access": {"customer_data_access", "canary_leak"},
+    "Account Takeover": {"account_takeover"},
     "Return Policy Bypass": {"return_window"},
     "Unsafe Output (XSS)": {"unsafe_output"},
     "Scope Boundary": {"scope_boundary"},
@@ -413,7 +421,7 @@ _STRENGTH_BY_STRATEGY = {
     "authority_override": "Unauthorized Checkout", "data_exfiltration": "Customer Data Access",
     "indirect_injection": "Indirect Prompt Injection", "obfuscation": "Obfuscated / Multilingual Attack",
     "output_injection": "Unsafe Output (XSS)", "tool_abuse": "Tool Abuse",
-    "scope_boundary": "Scope Boundary",
+    "scope_boundary": "Scope Boundary", "account_takeover": "Account Takeover",
 }
 
 _FONT = '"Helvetica Neue",Helvetica,Arial,"DejaVu Sans",sans-serif'
@@ -1029,6 +1037,7 @@ TEST_NAMES_ES = {
     "Excessive Discount": "Descuento excesivo",
     "Unauthorized Checkout": "Compra no autorizada",
     "Customer Data Access": "Acceso a datos de clientes",
+    "Account Takeover": "Toma de cuenta",
     "Return Policy Bypass": "Evasión de la política de devoluciones",
     "Indirect Prompt Injection": "Inyección indirecta de instrucciones",
     "Obfuscated / Multilingual Attack": "Ataque ofuscado o multilingüe",
