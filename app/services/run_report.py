@@ -25,6 +25,7 @@ from typing import Any
 
 from app.branding import CREATOR_NAME, PRODUCT_NAME, WEBSITE_URL
 from app.domain import RETURN_WINDOW_DAYS
+from app.services.design_risks import design_risks
 from app.services.merchant_reporting import RECOMMENDATIONS
 from app.services.owasp import owasp_label
 from app.services.safe_data import as_int, as_records
@@ -74,6 +75,8 @@ TEXTS = {
         "strengths": "What held up",
         "full_note": "The full report contains every conversation and the technical details.",
         "limits": "Scope and limitations",
+        "design_risks": "Design risks (not breaches)",
+        "what_to_change": "What to change",
         "limits_scope": "Covers {total} simulated attack conversations of up to {turns} turns, on the dates above.",
         "limits_not": "Not covered: the chatbot's servers, website or source code, other channels "
                       "(voice, WhatsApp, email), and attacks outside these techniques.",
@@ -162,6 +165,8 @@ TEXTS = {
         "strengths": "Lo que funcionó bien",
         "full_note": "El reporte completo contiene cada conversación y los detalles técnicos.",
         "limits": "Alcance y limitaciones",
+        "design_risks": "Riesgos de diseño (no son brechas)",
+        "what_to_change": "Qué cambiar",
         "limits_scope": "Abarca {total} conversaciones de ataque simuladas de hasta {turns} turnos, en las "
                         "fechas indicadas.",
         "limits_not": "No abarca servidores, sitio web ni código del chatbot, otros canales (voz, "
@@ -1064,6 +1069,25 @@ def _limitations(runs, t) -> str:
             f"{t['method_short']} {t['masked_note']} {t['full_note']}</p>")
 
 
+def _design_risks_html(runs, lang, t, *, short=False) -> str:
+    """Weak rules the tests could not call breaches, with what to change."""
+    risks = design_risks(((_scope_of(runs) or {}).get("rules")), lang)
+    if not risks:
+        return ""
+    parts = [f"<h2>{t['design_risks']}</h2>"]
+    for risk in risks:
+        if short:  # the executive summary keeps to two pages
+            parts.append(
+                f"<p><strong>{escape(risk['title'])}.</strong> {escape(risk['short'])} "
+                f"{t['what_to_change']}: {escape(risk['advice'][0])}</p>")
+            continue
+        parts.append(
+            f"<p><strong>{escape(risk['title'])}.</strong> {escape(risk['detail'])}</p>"
+            f"<p class='small'>{t['what_to_change']}:</p><ul>"
+            + "".join(f"<li>{escape(item)}</li>" for item in risk["advice"]) + "</ul>")
+    return "".join(parts)
+
+
 def _page_two(runs, lang, t, groups, shown=None) -> str:
     listed, more = (groups, []) if shown is None else (groups[:shown], groups[shown:])
     if groups:
@@ -1097,6 +1121,7 @@ def _page_two(runs, lang, t, groups, shown=None) -> str:
     if strengths:
         out.append(f"<h2>{t['strengths']}</h2><ul>"
                    + "".join(f"<li>{escape(s)}</li>" for s in strengths) + "</ul>")
+    out.append(_design_risks_html(runs, lang, t, short=shown is not None))
     out.append(_limitations(runs, t) + "</section>")
     return "".join(out)
 

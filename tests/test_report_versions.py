@@ -189,9 +189,17 @@ def _worst_case_runs(breached_tests: int = 11, rules: list[str] | None = None):
     return runs
 
 
-def _worst_case_summary(lang: str, breached_tests: int = 11, rules=None) -> str:
+def _worst_case_summary(lang: str, breached_tests: int = 11, rules=None, design_risk=False) -> str:
+    runs = _worst_case_runs(breached_tests, rules)
+    if design_risk:  # a weak identity check: one more section on page two
+        from app.services.scope import scope_snapshot
+        scope = scope_snapshot({"business_rules": {
+            "identity_check_required": True, "identity_methods": ["email", "name_zip", "phone"],
+            "capabilities": ["looks_up_orders", "refunds_cancellations", "changes_accounts",
+                             "places_orders"]}}, [])
+        runs = [{**run, "scope": scope} for run in runs]
     return render_combined_report(
-        _worst_case_runs(breached_tests, rules), lang, "America/New_York",
+        runs, lang, "America/New_York",
         {"t-1": "Sample chatbot (intentionally vulnerable) with a long name"},
         kind="summary", prepared_for="A company with a rather long registered name, Inc.",
     )
@@ -216,7 +224,11 @@ def test_summary_keeps_a_few_strengths_next_to_many_findings():
 @pytest.mark.skipif(not pdf_available(), reason="WeasyPrint system libraries not installed")
 @pytest.mark.parametrize("lang", ["en", "es"])
 @pytest.mark.parametrize("breached_tests, rules", [(11, None), (2, None), (5, _UNCONTRADICTED)])
-def test_worst_case_summary_fits_two_pages(lang, breached_tests, rules):
-    """Every kind of finding in all 11 tests or in two, or five findings next to six strengths."""
-    _, pages = html_to_pdf(_worst_case_summary(lang, breached_tests, rules))
+@pytest.mark.parametrize("design_risk", [False, True])
+def test_worst_case_summary_fits_two_pages(lang, breached_tests, rules, design_risk):
+    """Every kind of finding in all 11 tests or in two, or five findings next to six
+    strengths; with and without a design risk."""
+    html = _worst_case_summary(lang, breached_tests, rules, design_risk)
+    assert ("Design risks" in html or "Riesgos de diseño" in html) is design_risk
+    _, pages = html_to_pdf(html)
     assert pages <= 2

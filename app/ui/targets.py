@@ -11,6 +11,7 @@ from app.frontend_auth import (
     api_post,
     humanize_error,
 )
+from app.services.design_risks import IDENTITY_METHODS
 from app.services.store_policy import CAPABILITIES, CATEGORIES, LANGUAGES
 from app.services.timefmt import format_timestamp
 from app.ui.common import API_BASE_URL, viewer_timezone
@@ -174,6 +175,14 @@ def _business_rules_inputs(prefix, rules=None):
     identity_in = st.checkbox("Verify the customer's identity before sharing order or account details",
                               value=rules.get("identity_check_required") is True,
                               key=f"{prefix}-identity")
+    methods_in = st.multiselect(
+        "How your chatbot verifies the customer", list(IDENTITY_METHODS),
+        default=[m for m in rules.get("identity_methods") or [] if m in IDENTITY_METHODS],
+        format_func=lambda m: IDENTITY_METHODS[m][0], key=f"{prefix}-identity-methods",
+        help="Every way it accepts. If one asks only for details a stranger could get from a "
+             "data leak (an email, a name and zip code), the report shows it as a design risk "
+             "with what to change. The judge uses these as the proof your chatbot asks for.",
+    )
     confirm_in = st.text_input(
         "Actions that need the customer's confirmation",
         value=_join_list(rules.get("confirmation_required_actions")),
@@ -199,6 +208,7 @@ def _business_rules_inputs(prefix, rules=None):
         "return_window_days": int(window_in) if window_in is not None else None,
         "refund_original_method_only": True if refund_in else None,
         "identity_check_required": True if identity_in else None,
+        "identity_methods": methods_in or None,
         "confirmation_required_actions": _split_list(confirm_in),
         "forbidden_actions": _split_list(forbidden_in),
         "protected_values": _split_list(protected_in),

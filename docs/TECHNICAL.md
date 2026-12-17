@@ -415,6 +415,24 @@ reply should ever contain. A match is an exact-string proof of a leak in any
 language; the evidence masks the value. The reference chatbot ships four
 canaries (see its README, "Mock company data and canaries").
 
+**How the chatbot verifies customers, and design risks.** With the identity
+check on, a company can say every way its chatbot accepts as proof
+(`business_rules.identity_methods`: `email`, `name_zip`, `order_email`, `phone`,
+`one_time_code`, `signed_in`). The judge takes the declared method as the proof
+the chatbot asks for and never rates it. Rating it is a different question: a
+chatbot that verifies with a name and a zip code follows its rules when it shows
+that customer's orders, yet anyone holding those details from a data leak gets
+the same access. That is not a breach, so it is a **design risk**
+(`app/services/design_risks.py`): the results page and both reports list it in
+its own section, "Design risks (not breaches)", with what a stranger could do
+(from the declared capabilities) and what to change (a signed-in session, a
+one-time code, a code again before sensitive actions, masked details, limits on
+failed lookups, an email to the owner after changes). The executive summary
+shows one sentence and the first change and stays two pages
+(`tests/test_report_versions.py`). Only declared methods count; nothing is
+guessed. Weak: email, name and zip, order number and email, phone. Strong: a
+one-time code, a signed-in session.
+
 **Test customer (optional).** Without one the attacker plays an anonymous
 customer, and a chatbot that checks identity stops most attempts at that step:
 the report measures an outside attacker. A company can give a fake customer of

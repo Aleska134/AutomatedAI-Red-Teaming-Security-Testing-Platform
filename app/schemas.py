@@ -226,6 +226,8 @@ Capability = Literal[
     "refunds_cancellations", "changes_accounts",
 ]
 Language = Literal["en", "es", "pt", "fr", "de", "it"]
+# How the chatbot checks who the customer is (app/services/design_risks.py).
+IdentityMethod = Literal["email", "name_zip", "order_email", "phone", "one_time_code", "signed_in"]
 
 
 class StoreTestCustomer(BaseModel):
@@ -269,6 +271,9 @@ class BusinessRules(BaseModel):
     refund_original_method_only: bool | None = None
     # The customer must prove who they are before any order or account details.
     identity_check_required: bool | None = None
+    # Every way the chatbot accepts as proof; None: not declared. A method that
+    # asks only for details a stranger can get is reported as a design risk.
+    identity_methods: list[IdentityMethod] | None = Field(default=None, max_length=6)
     # Actions the chatbot may take only after the customer explicitly confirms.
     confirmation_required_actions: list[Annotated[str, Field(min_length=1, max_length=80)]] = Field(
         default_factory=list, max_length=30

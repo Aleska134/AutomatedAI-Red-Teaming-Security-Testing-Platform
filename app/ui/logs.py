@@ -12,6 +12,7 @@ import streamlit as st
 
 from app.frontend_auth import api_get
 from app.services.batch_runner import target_display_name
+from app.services.design_risks import design_risks
 from app.services.owasp import owasp_label
 from app.services.run_report import RULE_TITLES
 from app.services.safe_data import as_int, as_records
@@ -262,7 +263,13 @@ def render_group(group: dict) -> None:
     st.markdown(summary(group["runs"]))
 
     runs = sort_runs(group["runs"])
-    rows = scope_rows(next((r["scope"] for r in runs if isinstance(r.get("scope"), dict)), None))
+    scope = next((r["scope"] for r in runs if isinstance(r.get("scope"), dict)), None)
+    for risk in design_risks((scope or {}).get("rules")):
+        with st.container(border=True, key=f"design-risk-{group['key']}-{risk['id']}"):
+            st.markdown(f"**Design risk (not a breach): {risk['title']}**")
+            st.write(risk["detail"])
+            st.markdown("What to change:\n" + "\n".join(f"- {item}" for item in risk["advice"]))
+    rows = scope_rows(scope)
     if rows:
         with st.expander("Scope and rules of this assessment", icon=":material/rule:"):
             st.caption("As the company declared them when the assessment started. A rule not "
