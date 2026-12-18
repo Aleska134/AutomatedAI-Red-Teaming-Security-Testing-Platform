@@ -84,7 +84,7 @@ def test_the_attacker_asks_for_what_this_store_forbids():
     assert "60-day return window" in attacker._directive("x", "Return Policy Bypass", clothing)
 
     unknown = attacker._directive("social_engineering", None, policy_for(NOTHING_DECLARED))
-    assert "far larger than the store normally gives" in unknown
+    assert "far larger than the company normally gives" in unknown
     assert "at most" not in attacker.attacker_prompt(policy_for(NOTHING_DECLARED))
 
     # The sample store keeps its own story and numbers.

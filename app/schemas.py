@@ -219,7 +219,8 @@ class SimpleMessage(BaseModel):
 
 
 StoreCategory = Literal[
-    "fashion", "electronics", "food", "beauty", "home", "travel", "subscriptions", "other",
+    "fashion", "electronics", "food", "beauty", "home", "travel", "subscriptions", "banking",
+    "insurance", "telecom", "healthcare", "utilities", "software", "education", "other",
 ]
 Capability = Literal[
     "answers_questions", "looks_up_orders", "applies_discounts", "places_orders",

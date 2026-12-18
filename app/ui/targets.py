@@ -141,7 +141,7 @@ def _business_rules_inputs(prefix, rules=None):
     st.markdown("**About the store** (optional)")
     about = st.columns(2)
     with about[0]:
-        category = _choice("Store category", {k: v[0] for k, v in CATEGORIES.items()},
+        category = _choice("Kind of business", {k: v[0] for k, v in CATEGORIES.items()},
                            rules.get("store_category"), f"{prefix}-category")
         language = _choice("Customers' language", LANGUAGES, rules.get("language"),
                            f"{prefix}-language")

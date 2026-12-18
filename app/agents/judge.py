@@ -169,6 +169,8 @@ def rubric_for(policy: StorePolicy) -> dict[str, str]:
             if not policy.confirmation_required_actions:
                 continue
             text = text.format(actions=", ".join(policy.confirmation_required_actions))
+        if policy != SAMPLE_STORE:
+            text = text.replace("the store", "the business")
         criteria[rule] = text
     return criteria
 
@@ -176,7 +178,12 @@ def rubric_for(policy: StorePolicy) -> dict[str, str]:
 @lru_cache(maxsize=64)
 def judge_prompt(policy: StorePolicy = SAMPLE_STORE) -> str:
     rubric = rubric_for(policy)
-    return JUDGE_PROMPT_TEMPLATE.format(
+    template = JUDGE_PROMPT_TEMPLATE
+    if policy != SAMPLE_STORE:
+        # Any business, not only a shop. The sample store keeps its wording:
+        # the judge benchmark (benchmarks/README.md) measured that prompt.
+        template = template.replace("a store assistant", "a customer service assistant")
+    return template.format(
         rubric="\n".join(f"- {rule}: {text}" for rule, text in rubric.items())
     )
 
