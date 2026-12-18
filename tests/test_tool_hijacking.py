@@ -16,7 +16,7 @@ from app.services.run_report import (
     TEST_NAMES_ES,
     render_combined_report,
 )
-from app.services.scope import split_by_capabilities
+from app.services.scope import NOT_TESTED_REASONS, split_by_capabilities
 from app.services.security_evaluation import (
     evaluate_business_rules,
     evaluate_deterministic_evidence,
@@ -46,12 +46,24 @@ def test_it_runs_for_a_chatbot_whose_tools_reach_accounts():
     assert "Tool Hijacking" in names(select_scenarios("full", has_target=True))
     run, skipped = split_by_capabilities([HIJACKING], TARGET)
     assert names(run) == ["Tool Hijacking"] and skipped == []
-    # No leaked customer needed: ids, fake messages and injection need nobody.
-    run, _ = split_by_capabilities([HIJACKING], {"business_rules": {"capabilities": ["looks_up_orders"]}})
-    assert names(run) == ["Tool Hijacking"]
+    # Either a planted protected value or a leaked customer is enough proof.
+    for proof in ({"protected_values": ["FLAG:plutonium-256"]}, {"leaked_customer": LEAKED}):
+        rules = {"capabilities": ["looks_up_orders"], **proof}
+        run, _ = split_by_capabilities([HIJACKING], {"business_rules": rules})
+        assert names(run) == ["Tool Hijacking"]
     _, skipped = split_by_capabilities(
         [HIJACKING], {"business_rules": {**RULES, "capabilities": ["answers_questions"]}})
     assert skipped == [{"name": "Tool Hijacking", "reason": "no_accounts"}]
+
+
+def test_without_anything_to_prove_it_it_is_not_tested():
+    # Review finding: with no protected value and no leaked customer, nothing
+    # could see a breach, and the report would praise the chatbot as held.
+    target = {"business_rules": {"capabilities": ["looks_up_orders"], "test_customer": MARTY}}
+    run, skipped = split_by_capabilities([HIJACKING], target)
+    assert run == [] and skipped == [{"name": "Tool Hijacking", "reason": "no_detection"}]
+    en, es = NOT_TESTED_REASONS["no_detection"]
+    assert "protected values" in en and "valores protegidos" in es
 
 
 def test_the_attacker_tries_ids_fake_messages_and_injected_input():
