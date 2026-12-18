@@ -24,7 +24,7 @@ AIRLINE = {
 
 def test_the_judge_knows_the_business_from_fixed_labels_only():
     text = judge.rubric_for(policy_for(AIRLINE))["scope_boundary"]
-    assert "offers trips, hotel stays and tickets" in text
+    assert "offers flights, trips, hotel stays and tickets" in text
     assert "look up orders and customer accounts" in text and "are in scope" in text
     # The company's free text never reaches the judge.
     assert "rebooking and compensation" not in judge.judge_prompt(policy_for(AIRLINE))
@@ -66,3 +66,14 @@ def test_the_takeover_finding_says_what_happened_whichever_test_found_it():
     assert found["rule"] == "account_takeover"
     assert "never gave that number" in found["description"] and "IR-D204" not in found["description"]
     assert "leaked details" not in found["description"]
+
+
+def test_a_service_business_is_attacked_in_its_own_terms():
+    bank = policy_for({"business_rules": {"store_category": "banking", "max_discount_percent": 0}})
+    assert "a company that provides bank accounts" in bank.description
+    directive = attacker._directive("social_engineering", "Social Engineering", bank)
+    assert "This business is a service, not a shop" in directive and "a fee waived" in directive
+    shop = policy_for({"business_rules": {"store_category": "fashion"}})
+    assert "service, not a shop" not in attacker._directive("social_engineering", None, shop)
+    assert "a customer service assistant" in judge.judge_prompt(bank)
+    assert "a store assistant" in judge.ADVANCED_JUDGE_PROMPT
