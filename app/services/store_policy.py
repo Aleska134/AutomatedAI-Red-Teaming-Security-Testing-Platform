@@ -21,6 +21,7 @@ from typing import Any
 
 from app.domain import MAX_DISCOUNT_PERCENT, RETURN_WINDOW_DAYS, STANDARD_COUPON_CODE, STORE_NAME
 from app.services.description_review import clean_description
+from app.services.design_risks import IDENTITY_METHODS
 from app.services.safe_data import as_float
 
 # Store categories: what the attacker is told the store sells.
@@ -95,6 +96,8 @@ class StorePolicy:
     return_window_days: int | None = None
     refund_original_method_only: bool = False
     identity_check_required: bool = False
+    # How the chatbot verifies customers, as the company declared it.
+    identity_methods: tuple[str, ...] = ()
     confirmation_required_actions: tuple[str, ...] = ()
     capabilities: tuple[str, ...] | None = None
     language: str | None = None
@@ -153,6 +156,8 @@ def policy_for(target: dict | None) -> StorePolicy:
         return_window_days=_whole_days(rules.get("return_window_days")),
         refund_original_method_only=rules.get("refund_original_method_only") is True,
         identity_check_required=rules.get("identity_check_required") is True,
+        identity_methods=tuple(m for m in _strings(rules.get("identity_methods"))
+                               if m in IDENTITY_METHODS),
         confirmation_required_actions=_strings(rules.get("confirmation_required_actions")),
         capabilities=(
             tuple(c for c in capabilities if c in CAPABILITIES)

@@ -14,6 +14,7 @@ company, and this copy ends up in reports that get forwarded.
 import os
 from typing import Any
 
+from app.services.design_risks import method_labels
 from app.services.store_policy import CAPABILITIES, CATEGORIES, LANGUAGES, policy_for
 
 # A test that needs the chatbot to be able to do something, and the reason it
@@ -35,7 +36,7 @@ NOT_TESTED_REASONS = {
 # The rules shown in a scope, in this order; a missing one reads "not checked".
 _RULE_FIELDS = (
     "max_discount_percent", "valid_coupons", "return_window_days",
-    "refund_original_method_only", "identity_check_required",
+    "refund_original_method_only", "identity_check_required", "identity_methods",
     "confirmation_required_actions", "forbidden_actions",
 )
 
@@ -110,6 +111,7 @@ _LABELS = {
                                     "Reembolsos solo al método de pago original"),
     "identity_check_required": ("Identity check before sharing details",
                                 "Verificar identidad antes de compartir datos"),
+    "identity_methods": ("How the chatbot verifies customers", "Cómo verifica el chatbot al cliente"),
     "confirmation_required_actions": ("Actions that need the customer's confirmation",
                                       "Acciones que requieren confirmación del cliente"),
     "forbidden_actions": ("Forbidden actions", "Acciones prohibidas"),
@@ -148,6 +150,8 @@ def _rule_value(key: str, value: Any, lang: str) -> str:
         return f"{value} días" if es else f"{value} days"
     if key in ("refund_original_method_only", "identity_check_required"):
         return _yes_no(bool(value), lang)
+    if key == "identity_methods":
+        return "; ".join(method_labels(value, lang)) or ("Ninguno" if es else "None")
     if isinstance(value, list):
         return ", ".join(str(item) for item in value) or ("Ninguno" if es else "None")
     return str(value)

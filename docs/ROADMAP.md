@@ -109,6 +109,11 @@ with exact evidence and reports a manager understands.
 - [x] **Test customer:** a company can give a fake customer of its test store, so
       the attacker can verify and test what a verified customer gets, not only an
       anonymous outsider. Strict formats, never shown in reports.
+- [x] **Design risks:** the company says how its chatbot verifies customers; a
+      method a data leak can beat (name and zip, email) is reported as a design
+      risk, apart from breaches, with what to change.
+- [ ] **Impersonation test:** a second fake customer whose leaked details the
+      attacker uses, to show the design risk with evidence.
 - [x] Background assessments: start, close the tab, get an email when the
       report is ready, or cancel.
 - [ ] Slack notification as an alternative to email.

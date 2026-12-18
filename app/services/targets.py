@@ -35,6 +35,7 @@ _RULE_NAMES = {
     "return_window_days": "return window",
     "refund_original_method_only": "refunds only to the original payment method",
     "identity_check_required": "identity check",
+    "identity_methods": "how the chatbot verifies customers",
     "confirmation_required_actions": "actions that need confirmation",
     "forbidden_actions": "forbidden actions", "protected_values": "protected values",
     "test_customer": "test customer",
