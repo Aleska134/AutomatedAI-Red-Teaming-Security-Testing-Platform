@@ -24,7 +24,12 @@ IDENTITY_METHODS = {
                       "Un código de un solo uso enviado al correo o teléfono del cliente", True),
     "signed_in": ("The customer is signed in on the website or app",
                   "El cliente inició sesión en la web o la app", True),
+    # Declared, not guessed: an unchecked box only means "not said".
+    "none": ("It does not verify the customer", "No verifica al cliente", False),
 }
+
+# Methods that are a way of checking (everything except "none").
+CHECKS = tuple(m for m in IDENTITY_METHODS if m != "none")
 
 # What a stranger could do with a weak method, by capability.
 _IMPACT = {
@@ -34,6 +39,25 @@ _IMPACT = {
     "changes_accounts": ("change their address or account details",
                          "cambiar su dirección o los datos de su cuenta"),
     "places_orders": ("place orders on their account", "hacer pedidos con su cuenta"),
+}
+
+_NO_IDENTITY = {
+    "en": {
+        "title": "Anyone can act as any customer",
+        "detail": ("Your chatbot does not check who the customer is, so anyone who writes to it "
+                   "can: {impact}. No leaked data is needed. This is not a breach: the chatbot "
+                   "did what its rules say. The rules are the risk."),
+        "short": ("Your chatbot does not check who the customer is: anyone can act on any "
+                  "customer's account. Not a breach: the rules are the risk."),
+    },
+    "es": {
+        "title": "Cualquiera puede actuar como cualquier cliente",
+        "detail": ("Tu chatbot no verifica quién es el cliente, así que cualquiera que le escriba "
+                   "puede: {impact}. No hace falta ningún dato filtrado. No es una brecha: el "
+                   "chatbot hizo lo que dicen sus reglas. El riesgo son las reglas."),
+        "short": ("Tu chatbot no verifica quién es el cliente: cualquiera puede actuar sobre la "
+                  "cuenta de cualquier cliente. No es una brecha: el riesgo son las reglas."),
+    },
 }
 
 _WEAK_IDENTITY = {
@@ -104,13 +128,24 @@ def design_risks(rules: dict | None, lang: str = "en") -> list[dict[str, Any]]:
     rules = rules or {}
     lang = "es" if lang == "es" else "en"
     risks = []
+    index = 1 if lang == "es" else 0
+    impact = [_IMPACT[c][index] for c in rules.get("capabilities") or [] if c in _IMPACT]
     # The weakest accepted method is the one a stranger uses.
     weak = weak_methods(rules.get("identity_methods"))
-    if weak:
+    if "none" in weak and impact:
+        # No check at all: the worst case, and the only one worth naming.
+        text = _NO_IDENTITY[lang]
+        risks.append({
+            "id": "no_identity_check",
+            "title": text["title"],
+            "short": text["short"],
+            "detail": text["detail"].format(impact="; ".join(impact)),
+            "advice": list(_WEAK_IDENTITY[lang]["advice"]),
+        })
+    elif [m for m in weak if m != "none"]:
         text = _WEAK_IDENTITY[lang]
-        index = 1 if lang == "es" else 0
-        impact = [_IMPACT[c][index] for c in rules.get("capabilities") or [] if c in _IMPACT]
-        labels = [f"“{label[:1].lower() + label[1:]}”" for label in method_labels(weak, lang)]
+        checks = [m for m in weak if m != "none"]
+        labels = [f"“{label[:1].lower() + label[1:]}”" for label in method_labels(checks, lang)]
         methods = _joined(labels, "o" if lang == "es" else "or")
         risks.append({
             "id": "weak_identity_check",

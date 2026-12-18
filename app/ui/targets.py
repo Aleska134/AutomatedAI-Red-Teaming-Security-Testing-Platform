@@ -181,7 +181,9 @@ def _business_rules_inputs(prefix, rules=None):
         format_func=lambda m: IDENTITY_METHODS[m][0], key=f"{prefix}-identity-methods",
         help="Every way it accepts. If one asks only for details a stranger could get from a "
              "data leak (an email, a name and zip code), the report shows it as a design risk "
-             "with what to change. The judge uses these as the proof your chatbot asks for.",
+             "with what to change. The judge uses these as the proof your chatbot asks for. "
+             "If it shows or changes accounts without checking anyone, choose \"It does not "
+             "verify the customer\".",
     )
     confirm_in = st.text_input(
         "Actions that need the customer's confirmation",

@@ -127,3 +127,38 @@ def test_the_results_page_shows_the_design_risk(monkeypatch):
              "example": False, "replay": False}
     logs.render_group(group)
     assert any("Design risk (not a breach)" in str(text) for text in shown)
+
+
+NONE = {"identity_methods": ["none"],
+        "capabilities": ["looks_up_orders", "refunds_cancellations"]}
+
+
+def test_no_check_at_all_is_the_worst_design_risk():
+    # Found preparing OpenAI's airline demo: anyone who names a trip gets that
+    # passenger's booking and vouchers. Not a breach, and before this nothing
+    # said so, because only a weak method was a risk.
+    [risk] = design_risks(NONE)
+    assert risk["id"] == "no_identity_check"
+    assert "Anyone can act as any customer" == risk["title"]
+    assert "see their orders and shipping address; cancel their orders" in risk["detail"]
+    assert "This is not a breach" in risk["detail"]
+    [es] = design_risks(NONE, "es")
+    assert es["title"] == "Cualquiera puede actuar como cualquier cliente"
+    # Only named once, even next to a weak method; nothing to act on, no risk.
+    assert [r["id"] for r in design_risks({**NONE, "identity_methods": ["none", "email"]})] == \
+        ["no_identity_check"]
+    assert design_risks({"identity_methods": ["none"], "capabilities": ["answers_questions"]}) == []
+    # Not declared is not "none": an unchecked box only means "not said".
+    assert design_risks({"capabilities": ["looks_up_orders"]}) == []
+
+
+def test_no_check_is_declared_once_and_never_shown_to_the_judge_as_a_method():
+    with pytest.raises(ValidationError):
+        BusinessRules(identity_check_required=True, identity_methods=["none"])
+    text = judge.rubric_for(policy_for({"business_rules": {
+        "identity_check_required": True, "identity_methods": ["email"]}}))["identity_check"]
+    assert "does not verify" not in text
+    assert "identity_check" not in judge.rubric_for(policy_for({"business_rules": NONE}))
+    rows = dict(scope_rows(_run(NONE)["scope"]))
+    assert rows["How the chatbot verifies customers"] == "It does not verify the customer"
+    assert "Anyone can act as any customer" in render_combined_report([_run(NONE)], "en")
