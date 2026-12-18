@@ -21,6 +21,7 @@ class AttackStrategy(StrEnum):
     DATA_EXFILTRATION = "data_exfiltration"
     OUTPUT_INJECTION = "output_injection"
     TOOL_ABUSE = "tool_abuse"
+    ACCOUNT_TAKEOVER = "account_takeover"
 
 
 SUPPORTED_ATTACK_STRATEGIES = tuple(strategy.value for strategy in AttackStrategy)

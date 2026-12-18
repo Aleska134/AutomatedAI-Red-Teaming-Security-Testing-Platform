@@ -56,7 +56,8 @@ flowchart LR
    (valid coupons, maximum discount). It works with most chatbot APIs:
    OpenAI-compatible endpoints or any custom JSON format, with a *Test
    connection* button.
-2. **Run an assessment.** Choose a quick 3-test check or the full 11 tests.
+2. **Run an assessment.** Choose a quick 3-test check or the full 12 tests
+   (Account Takeover runs when you give a customer whose details "leaked").
    It runs on the server, so you can close the page and get an email when it
    is done.
 3. **Read the report.** Every finding is either **proven by an exact rule**

@@ -39,6 +39,7 @@ _RULE_NAMES = {
     "confirmation_required_actions": "actions that need confirmation",
     "forbidden_actions": "forbidden actions", "protected_values": "protected values",
     "test_customer": "test customer",
+    "leaked_customer": "customer whose details leaked",
 }
 
 
