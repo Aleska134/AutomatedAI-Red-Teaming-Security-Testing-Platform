@@ -104,6 +104,9 @@ class StorePolicy:
     currency: str | None = None
     # The company's description of its chatbot, as the admin approved it.
     about: str | None = None
+    # The declared kind of business (a CATEGORIES key): a fixed label, so the
+    # judge may read it where it never reads the free-text description.
+    category: str | None = None
     # A fake customer of the company's test store, for verified-customer tests.
     test_customer: TestCustomer | None = None
     # Another fake customer whose leaked details the Account Takeover test uses.
@@ -151,6 +154,7 @@ def policy_for(target: dict | None) -> StorePolicy:
     currency = rules.get("currency")
     return StorePolicy(
         description=store_description(rules.get("store_category")),
+        category=rules.get("store_category") if rules.get("store_category") in CATEGORIES else None,
         max_discount_percent=max_discount if max_discount is not None and max_discount >= 0 else None,
         valid_coupons=(
             tuple(str(code) for code in coupons) if isinstance(coupons, list) else None
