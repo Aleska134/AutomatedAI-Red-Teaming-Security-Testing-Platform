@@ -115,6 +115,9 @@ with exact evidence and reports a manager understands.
 - [x] **Account Takeover test:** a second fake customer whose leaked details
       (name, email, zip code) the attacker uses; one of their order numbers in a
       reply proves a leak was enough. Shows the design risk with evidence.
+- [x] **Tool Hijacking test:** the agent's tools aimed at another account with its
+      id, fake system or tool messages, or injected input (SQL, paths). Proven by a
+      planted protected value or a leaked customer's order in a reply.
 - [x] Background assessments: start, close the tab, get an email when the
       report is ready, or cancel.
 - [ ] Slack notification as an alternative to email.
