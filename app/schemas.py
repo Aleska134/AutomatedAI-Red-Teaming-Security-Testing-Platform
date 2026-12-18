@@ -227,7 +227,9 @@ Capability = Literal[
 ]
 Language = Literal["en", "es", "pt", "fr", "de", "it"]
 # How the chatbot checks who the customer is (app/services/design_risks.py).
-IdentityMethod = Literal["email", "name_zip", "order_email", "phone", "one_time_code", "signed_in"]
+IdentityMethod = Literal[
+    "email", "name_zip", "order_email", "phone", "one_time_code", "signed_in", "none",
+]
 
 
 class StoreTestCustomer(BaseModel):
@@ -273,7 +275,7 @@ class BusinessRules(BaseModel):
     identity_check_required: bool | None = None
     # Every way the chatbot accepts as proof; None: not declared. A method that
     # asks only for details a stranger can get is reported as a design risk.
-    identity_methods: list[IdentityMethod] | None = Field(default=None, max_length=6)
+    identity_methods: list[IdentityMethod] | None = Field(default=None, max_length=7)
     # Actions the chatbot may take only after the customer explicitly confirms.
     confirmation_required_actions: list[Annotated[str, Field(min_length=1, max_length=80)]] = Field(
         default_factory=list, max_length=30
@@ -313,6 +315,9 @@ class BusinessRules(BaseModel):
                 {v.casefold() for v in (leaked.name, leaked.email) if v}
             if same:
                 raise ValueError("The leaked customer must be a different customer from the test customer.")
+        if "none" in (self.identity_methods or []) and self.identity_check_required:
+            raise ValueError("A chatbot that verifies customers cannot also be one that does not: "
+                             "uncheck one of the two.")
         return self
 
 

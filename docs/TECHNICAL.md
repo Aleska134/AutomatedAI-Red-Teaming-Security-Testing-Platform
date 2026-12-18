@@ -432,7 +432,11 @@ failed lookups, an email to the owner after changes). The executive summary
 shows one sentence and the first change and stays two pages
 (`tests/test_report_versions.py`). Only declared methods count; nothing is
 guessed. Weak: email, name and zip, order number and email, phone. Strong: a
-one-time code, a signed-in session.
+one-time code, a signed-in session. A company can also declare `none` ("It does
+not verify the customer"; not allowed with the identity check on). For a chatbot
+that looks up or changes accounts, that is the worst design risk, "Anyone can
+act as any customer", named instead of the weak-method one. Leaving the methods
+empty is "not said", never "none".
 
 **Account Takeover (optional test).** A design risk says a leak *could* be
 enough; this test shows whether it *is*. The company gives a second fake
