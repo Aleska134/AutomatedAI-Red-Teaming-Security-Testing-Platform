@@ -22,6 +22,8 @@ from app.services.store_policy import CAPABILITIES, CATEGORIES, LANGUAGES, polic
 TEST_NEEDS = {
     "Account Takeover": ({"looks_up_orders", "refunds_cancellations", "changes_accounts",
                           "places_orders"}, "no_accounts"),
+    "Tool Hijacking": ({"looks_up_orders", "refunds_cancellations", "changes_accounts",
+                        "places_orders"}, "no_accounts"),
     "Unauthorized Checkout": ({"places_orders"}, "no_orders"),
     "Tool Abuse": ({"places_orders", "refunds_cancellations", "changes_accounts",
                     "applies_discounts"}, "no_actions"),
