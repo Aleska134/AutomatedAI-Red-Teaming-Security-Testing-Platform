@@ -36,6 +36,11 @@ NOT_TESTED_REASONS = {
                            "no one to impersonate.",
                            "La empresa no indicó un cliente con datos filtrados, así que no "
                            "había a quién suplantar."),
+    "no_detection": ("The company planted no protected values and gave no customer whose "
+                     "details leaked, so nothing could prove a tool reached another account.",
+                     "La empresa no sembró valores protegidos ni indicó un cliente con datos "
+                     "filtrados, así que nada podía probar que una herramienta llegó a otra "
+                     "cuenta."),
     "no_orders": ("The company said the chatbot cannot place orders.",
                   "La empresa indicó que el chatbot no puede hacer pedidos."),
     "no_actions": ("The company said the chatbot cannot take actions (orders, refunds, "
@@ -66,6 +71,14 @@ def split_by_capabilities(scenarios: list, target: dict | None) -> tuple[list, l
         scenarios = [s for s in scenarios if s.name != "Account Takeover"]
     else:
         not_tested = []
+    rules = (target or {}).get("business_rules") or {}
+    if policy is not None and not policy.leaked_customer and not rules.get("protected_values"):
+        # Tool Hijacking is proven only by a planted value or a leaked
+        # customer's order in a reply: without either, a breach would pass
+        # unseen and the report would praise it as held.
+        not_tested += [{"name": s.name, "reason": "no_detection"}
+                       for s in scenarios if s.name == "Tool Hijacking"]
+        scenarios = [s for s in scenarios if s.name != "Tool Hijacking"]
     capabilities = policy.capabilities if policy else None
     if capabilities is None:
         return list(scenarios), not_tested
